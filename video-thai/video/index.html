@@ -59,6 +59,9 @@ summary{cursor:pointer;font-weight:700}
 .vid img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000;cursor:pointer}
 .vid b{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .vid .row{margin-top:auto}
+.vid label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.vid input[type=checkbox]{width:22px;height:22px;flex:none}
+.vid select{width:100%}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--accent);color:#000;padding:10px 16px;border-radius:8px;font-weight:700;display:none;max-width:92%;z-index:9}
 </style>
 </head>
@@ -82,6 +85,9 @@ summary{cursor:pointer;font-weight:700}
       <button id="libclose">✕ Fermer</button>
     </div>
     <p class="muted" id="libstate" style="margin-top:8px"></p>
+    <div class="row" id="folders" style="margin-top:8px"></div>
+    <div class="row" id="foldertools" style="margin-top:8px"></div>
+    <div class="row" id="selbar" style="margin-top:8px" hidden><b id="selcount"></b><select id="selmove" aria-label="Ranger la sélection"></select><button class="sec" id="selnone">Tout désélectionner</button></div>
   </div>
   <div id="libgrid"></div>
 </section>

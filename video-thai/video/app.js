@@ -191,6 +191,7 @@ function parseSubs(text) {
 // ---------- État et affichage ----------
 let cues = [], cur = -1, videoId = "", offset = 0, tab = "t", selected = null;
 let tr = {}, summary = "", title = "", renamed = false, appliedSubs = "";
+let info = { channel: "", folder: "", folderAt: 0 };
 const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false }, store.get("thai_video_opts", {}));
 let unknown = store.get("thai_video_unknown", {}), ignored = new Set(store.get("thai_video_ignored", []));
 
@@ -396,7 +397,7 @@ const putVideo = v => ownDB("readwrite", s => s.put(v, vKey(v.id)));
 const allVideos = () => ownDB("readonly", s => s.getAll(IDBKeyRange.bound("video:", "video:\uffff")));
 function saveVideo() {
   if (!videoId || !cues.length) return;
-  const rec = { id: videoId, title, renamed, subs: appliedSubs, offset, tr, summary, total: cues.length, done: cues.length - missing().length, updated: Date.now() };
+  const rec = { ...info, id: videoId, title, renamed, subs: appliedSubs, offset, tr, summary, total: cues.length, done: cues.length - missing().length, updated: Date.now() };
   store.set("thai_video_last", videoId);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   return putVideo(rec).catch(() => toast("Enregistrement impossible : ce navigateur refuse le stockage (navigation privée ou disque plein ?)."));
@@ -418,9 +419,13 @@ async function migrate() {
 }
 // YouTube ne donne le titre qu'une fois la vidéo prête.
 function fetchTitle() {
-  if (!ready || title || !player.getVideoData) return;
+  if (!ready || (title && info.channel) || !player.getVideoData) return;
   const d = player.getVideoData();
-  if (d && d.video_id === videoId && d.title) { title = d.title; saveVideo(); }
+  if (!d || d.video_id !== videoId) return;
+  let changed = false;
+  if (!title && d.title) { title = d.title; changed = true; }
+  if (!info.channel && d.author) { info.channel = d.author; changed = true; }
+  if (changed) saveVideo();
 }
 let loadToken = 0;
 async function loadVideo(id) {
@@ -432,6 +437,7 @@ async function loadVideo(id) {
   const keep = !saved && !videoId && cues.length;
   videoId = id; stopAt = null;
   title = (saved && saved.title) || ""; renamed = !!(saved && saved.renamed);
+  info = { channel: (saved && saved.channel) || "", folder: (saved && saved.folder) || "", folderAt: (saved && saved.folderAt) || 0 };
   if (!keep) {
     $("subs").value = saved ? saved.subs : ""; offset = saved ? saved.offset : 0;
     tr = (saved && saved.tr) || {}; summary = (saved && saved.summary) || "";
@@ -496,7 +502,46 @@ function tick() {
 setInterval(tick, 100);
 
 // ---------- Page « Mes vidéos » ----------
-let library = [];
+let library = [], view = "*"; // "*" : toutes ; "" : sans dossier ; sinon nom du dossier
+const picked = new Set();
+// Les dossiers vides sont gardés à part ; ceux des vidéos s'ajoutent d'eux-mêmes.
+const folderNames = () => [...new Set([...store.get("thai_video_folders", []), ...library.map(v => v.folder).filter(Boolean)])].sort((a, b) => a.localeCompare(b, "fr"));
+const saveFolders = list => store.set("thai_video_folders", [...new Set(list.filter(Boolean))]);
+// Un nom qui ne diffère que par les majuscules ou les accents désigne le même dossier.
+const sameFolder = n => folderNames().find(f => plain(f) === plain(n)) || n;
+function askFolder(def) {
+  const n = (prompt("Nom du dossier :", def || "") || "").trim().slice(0, 60);
+  return n ? sameFolder(n) : "";
+}
+async function moveVideos(list, folder) {
+  if (folder) saveFolders([...folderNames(), folder]);
+  for (const v of list) {
+    v.folder = folder; v.folderAt = Date.now();
+    if (v.id === videoId) Object.assign(info, { folder, folderAt: v.folderAt });
+    await putVideo(v);
+  }
+}
+const move = (list, folder) => moveVideos(list, folder).then(renderLibrary, () => toast("Classement impossible : le navigateur refuse l'enregistrement."));
+function folderOptions(v) {
+  const names = folderNames(), ch = v && v.channel;
+  return (v ? "" : '<option value="-">Ranger dans…</option>') +
+    `<option value="f:"${v && !v.folder ? " selected" : ""}>Sans dossier</option>` +
+    names.map(n => `<option value="f:${esc(n)}"${v && v.folder === n ? " selected" : ""}>📁 ${esc(n)}</option>`).join("") +
+    (ch && !names.some(n => plain(n) === plain(ch)) ? `<option value="f:${esc(ch)}">➕ ${esc(ch)} (nom de la chaîne)</option>` : "") +
+    '<option value="new">➕ Nouveau dossier…</option>';
+}
+function renderFolders() {
+  const names = folderNames();
+  if (view !== "*" && view && !names.includes(view)) view = "*";
+  const chip = (key, label, n) => `<button class="${view === key ? "on" : "sec"}" data-view="${esc(key)}">${esc(label)} (${n})</button>`;
+  $("folders").innerHTML = chip("*", "Toutes", library.length) + chip("", "Sans dossier", library.filter(v => !v.folder).length) +
+    names.map(n => chip(n, "📁 " + n, library.filter(v => v.folder === n).length)).join("");
+  $("foldertools").innerHTML = '<button class="sec" data-f="new">➕ Nouveau dossier</button>' +
+    (view !== "*" && view ? '<button class="sec" data-f="rename">✏️ Renommer ce dossier</button><button class="sec" data-f="delete">🗑️ Supprimer ce dossier</button>' : "");
+  $("selbar").hidden = !picked.size;
+  $("selcount").textContent = picked.size + " sélectionnée(s)";
+  $("selmove").innerHTML = folderOptions(null);
+}
 const plain = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const nameOf = v => v.title || "Vidéo " + v.id;
 async function openLibrary() {
@@ -504,19 +549,53 @@ async function openLibrary() {
   try { library = (await allVideos()).sort((a, b) => b.updated - a.updated); }
   catch (e) { return toast("La bibliothèque est illisible dans ce navigateur."); }
   $("lib").hidden = false; document.querySelector("main").hidden = true;
+  picked.clear();
   renderLibrary();
 }
 function closeLibrary() { $("lib").hidden = true; document.querySelector("main").hidden = false; }
 function renderLibrary() {
-  const q = plain($("libsearch").value), list = library.filter(v => plain(nameOf(v)).includes(q));
+  renderFolders();
+  const q = plain($("libsearch").value);
+  // Une recherche porte sur le dossier affiché, titre et chaîne.
+  const list = library.filter(v => (view === "*" || (v.folder || "") === view) && plain(nameOf(v) + " " + (v.channel || "")).includes(q));
   $("libstate").textContent = library.length ? `${library.length} vidéo(s) enregistrée(s) sur cet appareil. Exporte de temps en temps pour garder une copie de secours.` : "Aucune vidéo enregistrée. Charge une vidéo et ses sous-titres : elle apparaîtra ici.";
   $("libgrid").innerHTML = list.map(v => `<div class="card vid" data-id="${esc(v.id)}">
     <img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="" loading="lazy" data-do="open">
-    <b>${esc(nameOf(v))}</b>
+    <label><input type="checkbox" data-pick${picked.has(v.id) ? " checked" : ""}><b>${esc(nameOf(v))}</b></label>
+    ${v.channel ? `<span class="muted">${esc(v.channel)}</span>` : ""}
+    <select data-folder aria-label="Dossier">${folderOptions(v)}</select>
     <span class="muted">Traduction : ${v.done || 0} / ${v.total || 0} lignes<br>Modifiée le ${new Date(v.updated).toLocaleDateString("fr-CH")}</span>
     <div class="row"><button data-do="open">▶ Ouvrir</button><button class="sec" data-do="rename">✏️ Renommer</button><button class="sec" data-do="delete" aria-label="Supprimer">🗑️</button></div>
   </div>`).join("");
 }
+$("libgrid").onchange = e => {
+  const card = e.target.closest("[data-id]"); if (!card) return;
+  const v = library.find(x => x.id === card.dataset.id); if (!v) return;
+  if (e.target.matches("[data-pick]")) { e.target.checked ? picked.add(v.id) : picked.delete(v.id); return renderFolders(); }
+  const val = e.target.value, name = val === "new" ? askFolder(v.channel) : sameFolder(val.slice(2));
+  if (val === "new" && !name) return renderLibrary();
+  move([v], name);
+};
+$("selmove").onchange = e => {
+  const val = e.target.value, name = val === "new" ? askFolder() : val.slice(2);
+  if (val === "-" || (val === "new" && !name)) return renderLibrary();
+  const list = library.filter(v => picked.has(v.id)); picked.clear(); move(list, name);
+};
+$("selnone").onclick = () => { picked.clear(); renderLibrary(); };
+$("folders").onclick = e => { const b = e.target.closest("[data-view]"); if (b) { view = b.dataset.view; picked.clear(); renderLibrary(); } };
+$("foldertools").onclick = async e => {
+  const what = e.target.closest("[data-f]")?.dataset.f; if (!what) return;
+  const inside = library.filter(v => v.folder === view), old = view;
+  if (what === "new") { const n = askFolder(); if (n) { saveFolders([...folderNames(), n]); view = n; renderLibrary(); } }
+  if (what === "rename") {
+    const n = (prompt("Nouveau nom du dossier :", old) || "").trim().slice(0, 60); if (!n || n === old) return;
+    const target = folderNames().find(f => f !== old && plain(f) === plain(n)) || n;
+    await moveVideos(inside, target); saveFolders([...folderNames().filter(f => f !== old), target]); view = target; renderLibrary();
+  }
+  if (what === "delete" && confirm(`Supprimer le dossier « ${old} » ? Ses ${inside.length} vidéo(s) sont conservées, sans dossier.`)) {
+    await moveVideos(inside, ""); saveFolders(folderNames().filter(f => f !== old)); view = "*"; renderLibrary();
+  }
+};
 $("libgrid").onclick = async e => {
   const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
   const v = library.find(x => x.id === e.target.closest("[data-id]").dataset.id); if (!v) return;
@@ -529,7 +608,7 @@ $("libgrid").onclick = async e => {
   }
   if (what === "delete" && confirm(`Supprimer « ${nameOf(v)} » avec ses sous-titres et ses traductions ?`)) {
     await ownDB("readwrite", s => s.delete(vKey(v.id)));
-    library = library.filter(x => x.id !== v.id);
+    library = library.filter(x => x.id !== v.id); picked.delete(v.id);
     if (v.id === videoId) { $("subs").value = ""; tr = {}; summary = ""; offset = 0; applySubs(false); }
     if (store.get("thai_video_last", "") === v.id) store.set("thai_video_last", "");
     renderLibrary();
@@ -538,7 +617,7 @@ $("libgrid").onclick = async e => {
 async function exportLibrary() {
   const videos = await allVideos();
   if (!videos.length) return toast("Rien à exporter pour l'instant.");
-  const data = { app: "thai_video", version: 1, exportedAt: new Date().toISOString(), videos, unknown, ignored: [...ignored] };
+  const data = { app: "thai_video", version: 1, exportedAt: new Date().toISOString(), videos, unknown, ignored: [...ignored], folders: store.get("thai_video_folders", []) };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   a.download = "videos_thai_" + new Date().toISOString().slice(0, 10) + ".json";
@@ -560,6 +639,10 @@ async function importLibrary(file) {
       const rec = Object.assign({}, first, last, { tr: Object.assign({}, first && first.tr, last.tr) });
       rec.title = last.title || (first && first.title) || "";
       rec.summary = last.summary || (first && first.summary) || "";
+      rec.channel = last.channel || (first && first.channel) || "";
+      // Le classement le plus récent l'emporte, indépendamment du reste de la fiche.
+      const filed = old && (old.folderAt || 0) >= (v.folderAt || 0) ? old : v;
+      rec.folder = String(filed.folder || ""); rec.folderAt = filed.folderAt || 0;
       const list = parseSubs(rec.subs);
       rec.total = list.length; rec.done = list.filter(c => rec.tr[cueKey(c)]).length;
       await putVideo(rec); old ? merged++ : added++;
@@ -567,6 +650,7 @@ async function importLibrary(file) {
   } catch (e) { return toast("L'import s'est interrompu : le navigateur refuse l'enregistrement."); }
   unknown = Object.assign({}, d.unknown, unknown); (d.ignored || []).forEach(w => ignored.add(w));
   store.set("thai_video_ignored", [...ignored]); pruneUnknown(); renderList();
+  if (Array.isArray(d.folders)) saveFolders([...store.get("thai_video_folders", []), ...d.folders.filter(f => typeof f === "string")]);
   if (videoId && d.videos.some(v => v && v.id === videoId)) await loadVideo(videoId);
   await openLibrary();
   toast(`${added} vidéo(s) ajoutée(s), ${merged} fusionnée(s).`);
