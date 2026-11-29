@@ -275,6 +275,58 @@ Réponds en trois parties courtes :
 3. La structure grammaticale et ce qui est difficile. Signale une éventuelle erreur de sous-titrage.`;
 }
 
+// ---------- Calage des temps ----------
+let timing = false, undo = [];
+const srtTime = s => { const ms = Math.round(Math.max(0, s) * 1000), p = (n, l = 2) => String(n).padStart(l, "0"); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
+const toSRT = list => list.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join("\n");
+// Une ligne dont seul le temps a changé garde sa traduction (la plus proche si le même texte revient).
+function carryTranslations(before) {
+  const kept = new Set(cues.map(cueKey)), free = before.filter(c => tr[cueKey(c)] && !kept.has(cueKey(c)));
+  cues.forEach(c => {
+    if (tr[cueKey(c)]) return;
+    let best = -1;
+    free.forEach((o, i) => { if (o.text === c.text && (best < 0 || Math.abs(o.start - c.start) < Math.abs(free[best].start - c.start))) best = i; });
+    if (best >= 0) tr[cueKey(c)] = tr[cueKey(free.splice(best, 1)[0])];
+  });
+}
+// La phrase i commence à l'instant affiché par la vidéo.
+function retime(i) {
+  if (!ready || !player.getCurrentTime) return toast("La vidéo n'est pas prête.");
+  if ($("subs").value !== appliedSubs) return toast("Tu as modifié le texte : clique d'abord sur « Utiliser ces sous-titres ».");
+  const t = Math.round((player.getCurrentTime() - offset) * 1000) / 1000, list = cues.map(c => ({ ...c })), c = list[i], prev = list[i - 1], follow = $("follow").checked;
+  const delta = t - c.start;
+  if (t < 0 || (prev && t < prev.start + 0.1)) return toast("Ce moment précède la phrase d'avant : cale d'abord la phrase d'avant.");
+  if (!follow && list[i + 1] && t > list[i + 1].start - 0.1) return toast("Ce moment dépasse la phrase suivante : coche « Déplacer aussi les suivantes ».");
+  if (Math.abs(delta) < 0.001) return;
+  const joined = prev && Math.abs(prev.end - c.start) < 0.05;
+  if (follow) list.slice(i).forEach(x => { x.start += delta; x.end += delta; });
+  else {
+    const next = list[i + 1], limit = next ? next.start : Infinity;
+    c.start = t; c.end = Math.min(c.end + delta, limit);
+    if (c.end < t + 0.3) c.end = Math.min(limit, t + 2);
+  }
+  if (prev && (joined || prev.end > c.start)) prev.end = c.start;
+  undo.push({ subs: appliedSubs, tr: { ...tr } });
+  if (undo.length > 100) undo.shift();
+  useTimes(toSRT(list), i);
+  toast(`Phrase ${i + 1} calée (${delta > 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("fr", { maximumFractionDigits: 1 })} s).`);
+}
+function useTimes(srt, i) {
+  const before = cues, scroll = $("list").scrollTop;
+  $("subs").value = appliedSubs = srt; cues = parseSubs(srt); carryTranslations(before);
+  cur = Math.min(i, cues.length - 1); stopAt = null;
+  saveVideo(); renderSub(); renderList(); $("list").scrollTop = scroll;
+}
+function undoTiming() {
+  const last = undo.pop(); if (!last) return;
+  tr = last.tr; useTimes(last.subs, Math.max(0, cur));
+}
+function renderTiming() {
+  $("timebox").hidden = tab !== "t" || !cues.length;
+  $("t-time").className = timing ? "on" : "sec"; $("t-time").setAttribute("aria-pressed", timing);
+  $("timetools").hidden = !timing; $("undo").disabled = !undo.length;
+}
+
 function renderSub() {
   const el = $("sub");
   el.className = (opts.rom ? "show-rom " : "") + (opts.sens ? "show-sens " : "") + (opts.blur ? "hidden-th" : "");
@@ -287,10 +339,12 @@ function renderList() {
   $("tab-t").className = tab === "t" ? "on" : "sec"; $("tab-u").className = tab === "u" ? "on" : "sec";
   const el = $("list");
   renderTrState();
+  renderTiming();
   if (tab === "t") {
     el.innerHTML = cues.length ? (summary && opts.fr ? `<div id="summary"><b>Sens général</b><br>${esc(summary)}</div>` : "") + cues.map((c, i) => {
       const s = Math.floor(c.start);
-      return `<div class="cue${i === cur ? " cur" : ""}" data-cue="${i}"><time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><div><span lang="th">${esc(c.text)}</span>${trHTML(c)}</div></div>`;
+      const pin = timing ? `<button class="sec pin" data-pin="${i}" title="Cette phrase commence maintenant" aria-label="Caler la phrase ${i + 1} ici">📍</button>` : "";
+      return `<div class="cue${i === cur ? " cur" : ""}" data-cue="${i}"><time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><div><span lang="th">${esc(c.text)}</span>${trHTML(c)}</div>${pin}</div>`;
     }).join("") : '<p class="muted">La transcription apparaîtra ici.</p>';
     return;
   }
@@ -435,7 +489,7 @@ async function loadVideo(id) {
   if (my !== loadToken) return;
   // Sous-titres collés avant d'avoir chargé une vidéo : on les garde pour elle.
   const keep = !saved && !videoId && cues.length;
-  videoId = id; stopAt = null;
+  videoId = id; stopAt = null; undo = [];
   title = (saved && saved.title) || ""; renamed = !!(saved && saved.renamed);
   info = { channel: (saved && saved.channel) || "", folder: (saved && saved.folder) || "", folderAt: (saved && saved.folderAt) || 0,
     pos: saved ? saved.pos || saved.updated : Date.now(), posAt: (saved && saved.posAt) || 0 };
@@ -734,7 +788,9 @@ function toggleBtns() {
 });
 $("load").onclick = () => { const id = parseId($("url").value); if (id) closeLibrary(); id ? loadVideo(id) : toast("Je ne reconnais pas ce lien YouTube."); };
 $("url").onkeydown = e => { if (e.key === "Enter") $("load").click(); };
-$("apply").onclick = () => { applySubs(true); if (cues.length) saveVideo(); };
+$("apply").onclick = () => { const before = cues; undo = []; applySubs(true); if (cues.length) { carryTranslations(before); saveVideo(); renderSub(); renderList(); } };
+$("t-time").onclick = () => { timing = !timing; renderList(); };
+$("undo").onclick = undoTiming;
 $("subfile").onchange = async e => { const f = e.target.files[0]; if (f) { $("subs").value = await f.text(); $("apply").click(); } e.target.value = ""; };
 $("lexfiles").onchange = async e => { await importLexFiles([...e.target.files]); e.target.value = ""; };
 $("prev").onclick = () => goTo(cur - 1);
@@ -769,6 +825,7 @@ $("sub").onclick = e => {
   showWord(t.t, c.text); renderSub();
 };
 $("list").onclick = e => {
+  const pin = e.target.closest("[data-pin]"); if (pin) return retime(+pin.dataset.pin);
   const c = e.target.closest("[data-cue]"); if (c) return goTo(+c.dataset.cue);
   const del = e.target.closest("[data-del]"); if (del) { delete unknown[del.dataset.del]; saveUnknown(); return renderList(); }
   const act = e.target.closest("[data-act]")?.dataset.act;
