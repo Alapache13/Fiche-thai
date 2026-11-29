@@ -191,7 +191,7 @@ function parseSubs(text) {
 // ---------- État et affichage ----------
 let cues = [], cur = -1, videoId = "", offset = 0, tab = "t", selected = null;
 let tr = {}, summary = "", title = "", renamed = false, appliedSubs = "";
-let info = { channel: "", folder: "", folderAt: 0 };
+let info = { channel: "", folder: "", folderAt: 0, pos: 0, posAt: 0 };
 const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false }, store.get("thai_video_opts", {}));
 let unknown = store.get("thai_video_unknown", {}), ignored = new Set(store.get("thai_video_ignored", []));
 
@@ -437,7 +437,8 @@ async function loadVideo(id) {
   const keep = !saved && !videoId && cues.length;
   videoId = id; stopAt = null;
   title = (saved && saved.title) || ""; renamed = !!(saved && saved.renamed);
-  info = { channel: (saved && saved.channel) || "", folder: (saved && saved.folder) || "", folderAt: (saved && saved.folderAt) || 0 };
+  info = { channel: (saved && saved.channel) || "", folder: (saved && saved.folder) || "", folderAt: (saved && saved.folderAt) || 0,
+    pos: saved ? saved.pos || saved.updated : Date.now(), posAt: (saved && saved.posAt) || 0 };
   if (!keep) {
     $("subs").value = saved ? saved.subs : ""; offset = saved ? saved.offset : 0;
     tr = (saved && saved.tr) || {}; summary = (saved && saved.summary) || "";
@@ -513,13 +514,47 @@ function askFolder(def) {
   const n = (prompt("Nom du dossier :", def || "") || "").trim().slice(0, 60);
   return n ? sameFolder(n) : "";
 }
+// Dans un dossier, les vidéos suivent leur ordre d'ajout, modifiable avec ▲ ▼.
+const byPos = (a, b) => (a.pos - b.pos) || a.id.localeCompare(b.id);
+const ordered = folder => library.filter(v => v.folder === folder).sort(byPos);
+async function storePlace(v) {
+  if (v.id === videoId) Object.assign(info, { folder: v.folder || "", folderAt: v.folderAt || 0, pos: v.pos, posAt: v.posAt || 0 });
+  await putVideo(v);
+}
 async function moveVideos(list, folder) {
   if (folder) saveFolders([...folderNames(), folder]);
-  for (const v of list) {
-    v.folder = folder; v.folderAt = Date.now();
-    if (v.id === videoId) Object.assign(info, { folder, folderAt: v.folderAt });
-    await putVideo(v);
+  const now = Date.now();
+  // Les vidéos qui arrivent se placent à la fin, en gardant leur ordre entre elles.
+  let i = 0;
+  for (const v of [...list].sort(byPos)) {
+    if ((v.folder || "") !== folder) { v.pos = now + i++; v.posAt = now; }
+    v.folder = folder; v.folderAt = now;
+    await storePlace(v);
   }
+}
+async function shiftVideo(v, step) {
+  const list = ordered(v.folder), i = list.indexOf(v), j = i + step;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  const base = Math.min(...list.map(x => x.pos)), now = Date.now();
+  for (let k = 0; k < list.length; k++) { list[k].pos = base + k; list[k].posAt = now; await storePlace(list[k]); }
+}
+// Lien de la chaîne, un par dossier : { nom: { url, at } } (url vide : lien retiré).
+const folderLinks = () => store.get("thai_video_links", {});
+function setLink(folder, url) { store.set("thai_video_links", Object.assign(folderLinks(), { [folder]: { url, at: Date.now() } })); }
+const linkOf = folder => { const l = folderLinks(); return Object.prototype.hasOwnProperty.call(l, folder) ? cleanLink(l[folder].url) || "" : ""; };
+// Seules les adresses YouTube sont acceptées ; « @nom » est complété. null : adresse refusée.
+function cleanLink(text) {
+  let t = String(text || "").trim();
+  if (!t) return "";
+  if (t[0] === "@") t = "https://www.youtube.com/" + t;
+  else if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+  try {
+    const u = new URL(t);
+    if (!/^((www|m|music)\.)?youtube\.com$|^youtu\.be$/i.test(u.hostname) || u.pathname === "/") return null;
+    u.protocol = "https:";
+    return u.href;
+  } catch (e) { return null; }
 }
 const move = (list, folder) => moveVideos(list, folder).then(renderLibrary, () => toast("Classement impossible : le navigateur refuse l'enregistrement."));
 function folderOptions(v) {
@@ -536,8 +571,10 @@ function renderFolders() {
   const chip = (key, label, n) => `<button class="${view === key ? "on" : "sec"}" data-view="${esc(key)}">${esc(label)} (${n})</button>`;
   $("folders").innerHTML = chip("*", "Toutes", library.length) + chip("", "Sans dossier", library.filter(v => !v.folder).length) +
     names.map(n => chip(n, "📁 " + n, library.filter(v => v.folder === n).length)).join("");
-  $("foldertools").innerHTML = '<button class="sec" data-f="new">➕ Nouveau dossier</button>' +
-    (view !== "*" && view ? '<button class="sec" data-f="rename">✏️ Renommer ce dossier</button><button class="sec" data-f="delete">🗑️ Supprimer ce dossier</button>' : "");
+  const inFolder = view !== "*" && view, link = inFolder ? linkOf(view) : "";
+  $("foldertools").innerHTML = (link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">🔗 Ouvrir la chaîne</a>` : "") +
+    '<button class="sec" data-f="new">➕ Nouveau dossier</button>' +
+    (inFolder ? `<button class="sec" data-f="link">${link ? "✏️ Modifier le lien" : "🔗 Ajouter le lien de la chaîne"}</button><button class="sec" data-f="rename">✏️ Renommer ce dossier</button><button class="sec" data-f="delete">🗑️ Supprimer ce dossier</button>` : "");
   $("selbar").hidden = !picked.size;
   $("selcount").textContent = picked.size + " sélectionnée(s)";
   $("selmove").innerHTML = folderOptions(null);
@@ -546,7 +583,11 @@ const plain = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, 
 const nameOf = v => v.title || "Vidéo " + v.id;
 async function openLibrary() {
   if (ready) player.pauseVideo();
-  try { library = (await allVideos()).sort((a, b) => b.updated - a.updated); }
+  try {
+    library = (await allVideos()).sort((a, b) => b.updated - a.updated);
+    // Fiches enregistrées avant l'ordre manuel : on fige leur position une fois pour toutes.
+    for (const v of library) if (!v.pos) { v.pos = v.updated; await putVideo(v); }
+  }
   catch (e) { return toast("La bibliothèque est illisible dans ce navigateur."); }
   $("lib").hidden = false; document.querySelector("main").hidden = true;
   picked.clear();
@@ -557,14 +598,16 @@ function renderLibrary() {
   renderFolders();
   const q = plain($("libsearch").value);
   // Une recherche porte sur le dossier affiché, titre et chaîne.
-  const list = library.filter(v => (view === "*" || (v.folder || "") === view) && plain(nameOf(v) + " " + (v.channel || "")).includes(q));
+  const inFolder = view !== "*" && view, all = inFolder ? ordered(view) : library;
+  const list = all.filter(v => (view === "*" || (v.folder || "") === view) && plain(nameOf(v) + " " + (v.channel || "")).includes(q));
   $("libstate").textContent = library.length ? `${library.length} vidéo(s) enregistrée(s) sur cet appareil. Exporte de temps en temps pour garder une copie de secours.` : "Aucune vidéo enregistrée. Charge une vidéo et ses sous-titres : elle apparaîtra ici.";
   $("libgrid").innerHTML = list.map(v => `<div class="card vid" data-id="${esc(v.id)}">
     <img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="" loading="lazy" data-do="open">
-    <label><input type="checkbox" data-pick${picked.has(v.id) ? " checked" : ""}><b>${esc(nameOf(v))}</b></label>
+    <label><input type="checkbox" data-pick${picked.has(v.id) ? " checked" : ""}><b>${inFolder ? all.indexOf(v) + 1 + ". " : ""}${esc(nameOf(v))}</b></label>
     ${v.channel ? `<span class="muted">${esc(v.channel)}</span>` : ""}
     <select data-folder aria-label="Dossier">${folderOptions(v)}</select>
     <span class="muted">Traduction : ${v.done || 0} / ${v.total || 0} lignes<br>Modifiée le ${new Date(v.updated).toLocaleDateString("fr-CH")}</span>
+    ${inFolder && !q ? `<div class="row"><button class="sec" data-do="up" aria-label="Placer plus tôt" title="Placer plus tôt"${all.indexOf(v) ? "" : " disabled"}>▲</button><button class="sec" data-do="down" aria-label="Placer plus tard" title="Placer plus tard"${all.indexOf(v) < all.length - 1 ? "" : " disabled"}>▼</button></div>` : ""}
     <div class="row"><button data-do="open">▶ Ouvrir</button><button class="sec" data-do="rename">✏️ Renommer</button><button class="sec" data-do="delete" aria-label="Supprimer">🗑️</button></div>
   </div>`).join("");
 }
@@ -587,18 +630,31 @@ $("foldertools").onclick = async e => {
   const what = e.target.closest("[data-f]")?.dataset.f; if (!what) return;
   const inside = library.filter(v => v.folder === view), old = view;
   if (what === "new") { const n = askFolder(); if (n) { saveFolders([...folderNames(), n]); view = n; renderLibrary(); } }
+  if (what === "link") {
+    const n = prompt("Adresse de la chaîne YouTube (ou @nom). Laisse vide pour retirer le lien :", linkOf(old)); if (n === null) return;
+    const url = cleanLink(n);
+    if (url === null) return toast("Colle l'adresse d'une chaîne YouTube, par exemple https://www.youtube.com/@nom");
+    saveFolders([...folderNames(), old]); setLink(old, url); renderLibrary();
+  }
   if (what === "rename") {
     const n = (prompt("Nouveau nom du dossier :", old) || "").trim().slice(0, 60); if (!n || n === old) return;
     const target = folderNames().find(f => f !== old && plain(f) === plain(n)) || n;
-    await moveVideos(inside, target); saveFolders([...folderNames().filter(f => f !== old), target]); view = target; renderLibrary();
+    const link = linkOf(old);
+    await moveVideos(inside, target); saveFolders([...folderNames().filter(f => f !== old), target]);
+    if (link && !linkOf(target)) setLink(target, link);
+    setLink(old, ""); view = target; renderLibrary();
   }
   if (what === "delete" && confirm(`Supprimer le dossier « ${old} » ? Ses ${inside.length} vidéo(s) sont conservées, sans dossier.`)) {
-    await moveVideos(inside, ""); saveFolders(folderNames().filter(f => f !== old)); view = "*"; renderLibrary();
+    await moveVideos(inside, ""); saveFolders(folderNames().filter(f => f !== old)); setLink(old, ""); view = "*"; renderLibrary();
   }
 };
 $("libgrid").onclick = async e => {
   const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
   const v = library.find(x => x.id === e.target.closest("[data-id]").dataset.id); if (!v) return;
+  if (what === "up" || what === "down") {
+    try { await shiftVideo(v, what === "up" ? -1 : 1); } catch (e) { toast("Classement impossible : le navigateur refuse l'enregistrement."); }
+    return renderLibrary();
+  }
   if (what === "open") { closeLibrary(); $("url").value = "https://www.youtube.com/watch?v=" + v.id; return loadVideo(v.id); }
   if (what === "rename") {
     const n = prompt("Nouveau titre :", nameOf(v)); if (!n || !n.trim()) return;
@@ -617,7 +673,7 @@ $("libgrid").onclick = async e => {
 async function exportLibrary() {
   const videos = await allVideos();
   if (!videos.length) return toast("Rien à exporter pour l'instant.");
-  const data = { app: "thai_video", version: 1, exportedAt: new Date().toISOString(), videos, unknown, ignored: [...ignored], folders: store.get("thai_video_folders", []) };
+  const data = { app: "thai_video", version: 1, exportedAt: new Date().toISOString(), videos, unknown, ignored: [...ignored], folders: store.get("thai_video_folders", []), links: folderLinks() };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   a.download = "videos_thai_" + new Date().toISOString().slice(0, 10) + ".json";
@@ -643,6 +699,8 @@ async function importLibrary(file) {
       // Le classement le plus récent l'emporte, indépendamment du reste de la fiche.
       const filed = old && (old.folderAt || 0) >= (v.folderAt || 0) ? old : v;
       rec.folder = String(filed.folder || ""); rec.folderAt = filed.folderAt || 0;
+      const placed = old && (old.posAt || 0) >= (v.posAt || 0) ? old : v;
+      rec.pos = Number(placed.pos) || Number(placed.updated) || Date.now(); rec.posAt = placed.posAt || 0;
       const list = parseSubs(rec.subs);
       rec.total = list.length; rec.done = list.filter(c => rec.tr[cueKey(c)]).length;
       await putVideo(rec); old ? merged++ : added++;
@@ -651,6 +709,12 @@ async function importLibrary(file) {
   unknown = Object.assign({}, d.unknown, unknown); (d.ignored || []).forEach(w => ignored.add(w));
   store.set("thai_video_ignored", [...ignored]); pruneUnknown(); renderList();
   if (Array.isArray(d.folders)) saveFolders([...store.get("thai_video_folders", []), ...d.folders.filter(f => typeof f === "string")]);
+  const links = folderLinks();
+  for (const [name, l] of Object.entries(d.links || {})) {
+    if (name === "__proto__" || !l || cleanLink(l.url) === null) continue;
+    if (!Object.prototype.hasOwnProperty.call(links, name) || (links[name].at || 0) < (l.at || 0)) links[name] = { url: cleanLink(l.url), at: l.at || 0 };
+  }
+  store.set("thai_video_links", links);
   if (videoId && d.videos.some(v => v && v.id === videoId)) await loadVideo(videoId);
   await openLibrary();
   toast(`${added} vidéo(s) ajoutée(s), ${merged} fusionnée(s).`);
