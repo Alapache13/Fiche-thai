@@ -106,7 +106,48 @@ function analyze(text) {
     }
     if (!done) { out.push({ t: s.t, entries: null }); i++; }
   }
-  return out;
+  return repairCuts(out);
+}
+// Le découpage automatique coupe parfois au milieu d'un mot (« มา|ม่ายั|งอ|ยู่ »). Autour d'un mot non reconnu, on cherche
+// alors un découpage entièrement fait de mots du lexique, sans tenir compte de ces coupures.
+const BAD_START = /^[\u0E30-\u0E3A\u0E45\u0E47-\u0E4E]/, LEADING = /[เแโใไ]$/;
+const canCut = (s, p) => p === 0 || p === s.length || (!BAD_START.test(s.slice(p)) && !LEADING.test(s.slice(0, p)));
+// Le moins de mots possible, chacun d'au moins deux caractères ; null si une partie reste inconnue.
+function tile(s) {
+  const best = Array(s.length + 1).fill(null);
+  best[s.length] = [];
+  for (let i = s.length - 2; i >= 0; i--) {
+    if (!canCut(s, i)) continue;
+    for (let j = s.length; j >= i + 2; j--) {
+      const w = s.slice(i, j);
+      if (best[j] && canCut(s, j) && index.has(w) && (!best[i] || best[j].length + 1 < best[i].length)) best[i] = [w, ...best[j]];
+    }
+  }
+  return best[0];
+}
+const unknownToken = t => !t.plain && !t.entries;
+// Vrai si au moins un nouveau mot enjambe une ancienne coupure : sinon on ne touche à rien.
+function mendsACut(oldTokens, words) {
+  let p = 0, q = 0;
+  const ends = new Set(words.map(w => p += w.length));
+  return oldTokens.slice(0, -1).some(t => !ends.has(q += t.t.length));
+}
+function repairCuts(tokens) {
+  for (let k = 0; k < tokens.length; k++) {
+    if (!unknownToken(tokens[k])) continue;
+    search: for (let size = 2; size <= 7; size++) {
+      for (let a = Math.max(0, k - size + 1); a <= k && a + size <= tokens.length; a++) {
+        const part = tokens.slice(a, a + size);
+        if (part.some(t => t.plain)) continue;
+        const words = tile(part.map(t => t.t).join(""));
+        if (!words || !mendsACut(part, words)) continue;
+        tokens.splice(a, size, ...words.map(w => ({ t: w, entries: index.get(w) })));
+        k = a + words.length - 1;
+        break search;
+      }
+    }
+  }
+  return tokens;
 }
 const tokensOf = c => c.tokens || (c.tokens = analyze(c.text));
 // Sens courts : mêmes règles que le constructeur.
