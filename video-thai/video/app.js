@@ -112,15 +112,15 @@ function analyze(text) {
 // alors un découpage entièrement fait de mots du lexique, sans tenir compte de ces coupures.
 const BAD_START = /^[\u0E30-\u0E3A\u0E45\u0E47-\u0E4E]/, LEADING = /[เแโใไ]$/;
 const canCut = (s, p) => p === 0 || p === s.length || (!BAD_START.test(s.slice(p)) && !LEADING.test(s.slice(0, p)));
-// Le moins de mots possible, chacun d'au moins deux caractères ; null si une partie reste inconnue.
+// Le moins de mots possible, chacun d'au moins deux caractères (sauf le signe de répétition ๆ) ; null si une partie reste inconnue.
 function tile(s) {
   const best = Array(s.length + 1).fill(null);
   best[s.length] = [];
-  for (let i = s.length - 2; i >= 0; i--) {
+  for (let i = s.length - 1; i >= 0; i--) {
     if (!canCut(s, i)) continue;
-    for (let j = s.length; j >= i + 2; j--) {
+    for (let j = s.length; j > i; j--) {
       const w = s.slice(i, j);
-      if (best[j] && canCut(s, j) && index.has(w) && (!best[i] || best[j].length + 1 < best[i].length)) best[i] = [w, ...best[j]];
+      if (best[j] && canCut(s, j) && (w === "ๆ" ? i > 0 : w.length > 1 && index.has(w)) && (!best[i] || best[j].length + 1 < best[i].length)) best[i] = [w, ...best[j]];
     }
   }
   return best[0];
@@ -135,13 +135,13 @@ function mendsACut(oldTokens, words) {
 function repairCuts(tokens) {
   for (let k = 0; k < tokens.length; k++) {
     if (!unknownToken(tokens[k])) continue;
-    search: for (let size = 2; size <= 7; size++) {
+    search: for (let size = 1; size <= 7; size++) {
       for (let a = Math.max(0, k - size + 1); a <= k && a + size <= tokens.length; a++) {
         const part = tokens.slice(a, a + size);
         if (part.some(t => t.plain)) continue;
         const words = tile(part.map(t => t.t).join(""));
-        if (!words || !mendsACut(part, words)) continue;
-        tokens.splice(a, size, ...words.map(w => ({ t: w, entries: index.get(w) })));
+        if (!words || !(mendsACut(part, words) || words.includes("ๆ"))) continue;
+        tokens.splice(a, size, ...words.map(w => w === "ๆ" && !index.has(w) ? { t: w, plain: true } : { t: w, entries: index.get(w) }));
         k = a + words.length - 1;
         break search;
       }
