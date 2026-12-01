@@ -47,6 +47,8 @@ main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:12
 .cue.cur{background:rgba(56,189,248,.18)}
 .cue>div{flex:1;min-width:0}
 .pin{flex:none;align-self:center;min-width:44px}
+.cue.skip{opacity:.5}
+.mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid rgba(148,163,184,.2)}
 .unkrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--border);padding:7px 0}
 .unkrow div{flex:1}
 textarea{width:100%;min-height:130px}
@@ -136,10 +138,15 @@ summary{cursor:pointer;font-weight:700}
       </div>
       <div id="timebox" style="margin-bottom:8px" hidden>
         <button class="sec" id="t-time">⏱ Caler les temps</button>
+        <button class="sec" id="t-mark">✂️ Marquer des passages</button>
         <div id="timetools" hidden>
           <p class="muted" style="margin:6px 0">Au moment où une phrase commence, touche son 📍 (tu peux d'abord mettre en pause).</p>
           <div class="row"><label class="muted"><input type="checkbox" id="follow"> Déplacer aussi les suivantes</label><button class="sec" id="undo">↩️ Annuler</button></div>
         </div>
+      </div>
+      <div id="markbox" hidden style="margin-bottom:8px">
+        <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="skipauto"> Sauter ces passages pendant la lecture</label>
+        <div id="marklist"></div>
       </div>
       <div id="list"></div>
     </div>

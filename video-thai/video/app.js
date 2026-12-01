@@ -233,7 +233,7 @@ function parseSubs(text) {
 let cues = [], cur = -1, videoId = "", offset = 0, tab = "t", selected = null;
 let tr = {}, summary = "", title = "", renamed = false, appliedSubs = "";
 let info = { channel: "", folder: "", folderAt: 0, pos: 0, posAt: 0 };
-const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false }, store.get("thai_video_opts", {}));
+const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false, skipauto: true }, store.get("thai_video_opts", {}));
 let unknown = store.get("thai_video_unknown", {}), ignored = new Set(store.get("thai_video_ignored", []));
 
 function wordsHTML(c, ci) {
@@ -254,7 +254,8 @@ function trCode() {
   for (const ch of videoId + cues.map(cueKey).join("\n")) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
   return h.toString(36);
 }
-const missing = () => cues.map((c, i) => i).filter(i => !tr[cueKey(cues[i])]);
+const missing = () => cues.map((c, i) => i).filter(i => !tr[cueKey(cues[i])] && !isSkipped(i));
+const activeCount = () => cues.filter((c, i) => !isSkipped(i)).length;
 function trHTML(c) {
   const t = c && tr[cueKey(c)];
   if (!opts.fr || !t) return "";
@@ -262,14 +263,14 @@ function trHTML(c) {
 }
 function renderTrState() {
   $("trbox").hidden = tab !== "t" || !cues.length;
-  const left = missing().length, done = cues.length - left;
+  const left = missing().length, total = activeCount(), done = total - left;
   $("trcopy").hidden = !left;
   $("trcopy").textContent = left > BATCH || done ? `🌐 Copier la demande (${Math.min(BATCH, left)} phrases)` : "🌐 Copier la demande de traduction";
-  $("trstate").textContent = !cues.length ? "" : !left ? `✅ Les ${cues.length} lignes sont traduites.` : `${done} ligne(s) traduite(s) sur ${cues.length}.`;
+  $("trstate").textContent = !cues.length ? "" : (!left ? `✅ Les ${total} lignes sont traduites.` : `${done} ligne(s) traduite(s) sur ${total}.`) + (skips.length ? ` (${cues.length - total} ignorée(s))` : "");
 }
 function translatePrompt() {
   const ids = missing().slice(0, BATCH);
-  const before = cues.slice(Math.max(0, ids[0] - 3), ids[0]).map(c => c.text).join("\n");
+  const before = cues.slice(0, ids[0]).filter((c, i) => !isSkipped(i)).slice(-3).map(c => c.text).join("\n");
   const p = raw("thai_profile_text_v1");
   return `${p.trim() ? p : DEFAULT_PROFILE}
 
@@ -368,6 +369,94 @@ function renderTiming() {
   $("timetools").hidden = !timing; $("undo").disabled = !undo.length;
 }
 
+// ---------- Passages à ignorer (pub, intro répétée…) ----------
+// Repérés par leur temps dans la vidéo : ils restent justes quand on corrige le texte ou les temps des lignes.
+let skips = [], marking = false, pending = null, freePass = null;
+const cleanSkips = a => (Array.isArray(a) ? a : []).filter(p => p && isFinite(p.a) && isFinite(p.b) && p.b > p.a)
+  .map(p => ({ a: +p.a, b: +p.b, name: String(p.name || "Passage").slice(0, 40) })).sort((x, y) => x.a - y.a);
+const passageAt = t => skips.find(p => t >= p.a - 0.01 && t < p.b - 0.01);
+const isSkipped = i => !!cues[i] && !!passageAt(cues[i].start);
+const endOf = i => cues[i + 1] ? cues[i + 1].start : cues[i].end;
+const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+const firstIdx = p => cues.findIndex(c => c.start >= p.a - 0.01 && c.start < p.b - 0.01);
+const lastIdx = p => { for (let i = cues.length - 1; i >= 0; i--) if (cues[i].start >= p.a - 0.01 && cues[i].start < p.b - 0.01) return i; return -1; };
+const overlaps = (a, b, except) => skips.some(p => p !== except && p.a < b - 0.01 && p.b > a + 0.01);
+function stepFrom(i, dir) {
+  let j = i + dir;
+  while (j >= 0 && j < cues.length && isSkipped(j)) j += dir;
+  return j < 0 || j >= cues.length ? Math.max(0, Math.min(cues.length - 1, i)) : j;
+}
+function changedSkips() { skips.sort((x, y) => x.a - y.a); saveVideo(); renderTrState(); renderList(); }
+function addPassage(a, b, name) {
+  if (overlaps(a, b)) return toast("Ce passage chevauche un passage déjà marqué.");
+  skips.push({ a, b, name: name || "Passage" }); changedSkips();
+  toast(`« ${name || "Passage"} » est ignoré (${mmss(a)}–${mmss(b)}).`);
+}
+function markCue(i) {
+  if (pending === null || i < pending) { pending = i; toast("Début posé. Touche ✂️ sur la dernière ligne du passage."); return renderList(); }
+  if (i === pending) { pending = null; return renderList(); }
+  const a = cues[pending].start, b = endOf(i);
+  if (overlaps(a, b)) return toast("Ce passage chevauche un passage déjà marqué.");
+  const n = prompt("Nom de ce passage (pub, intro…) :", "Pub");
+  if (n === null) return;
+  pending = null; addPassage(a, b, n.trim().slice(0, 40));
+}
+function suggestRepeats() {
+  const norm = c => c.text.replace(/\s+/g, ""), where = new Map(), out = [];
+  cues.forEach((c, i) => { const k = norm(c); if (!where.has(k)) where.set(k, []); where.get(k).push(i); });
+  for (let i = 0; i < cues.length;) {
+    let best = null;
+    for (const j of where.get(norm(cues[i]))) {
+      if (j >= i) break;
+      let k = 0;
+      while (i + k < cues.length && j + k < i && norm(cues[i + k]) === norm(cues[j + k])) k++;
+      if (!best || k > best.k) best = { j, k };
+    }
+    const chars = best ? cues.slice(i, i + best.k).reduce((n, c) => n + norm(c).length, 0) : 0;
+    if (best && best.k >= 2 && chars >= 20) {
+      const to = i + best.k - 1;
+      if (!overlaps(cues[i].start, endOf(to))) out.push({ from: i, to, of: best.j });
+      i += best.k;
+    } else i++;
+  }
+  return out;
+}
+function renderMarks() {
+  const show = tab === "t" && cues.length && (marking || skips.length);
+  $("markbox").hidden = !show;
+  $("t-mark").className = marking ? "on" : "sec"; $("t-mark").setAttribute("aria-pressed", marking);
+  if (!show) return;
+  $("skipauto").checked = !!opts.skipauto;
+  const adj = (k, w, t) => `<button class="sec" data-mk="${w}:${k}">${t}</button>`;
+  const rows = skips.map((p, k) => {
+    const f = firstIdx(p), l = lastIdx(p), lines = f < 0 ? "aucune ligne" : f === l ? `ligne ${f + 1}` : `lignes ${f + 1} à ${l + 1}`;
+    return `<div class="mk"><div><b>${esc(p.name)}</b> <span class="muted">${mmss(p.a)}–${mmss(p.b)} · ${lines}</span></div><div class="row">
+      ${f >= 0 ? `<button class="sec" data-mk="hear:${k}" title="Aller écouter le début">🔊</button>` : ""}<button class="sec" data-mk="ren:${k}" aria-label="Renommer">✎</button><button class="sec" data-mk="del:${k}" aria-label="Retirer ce passage">✕</button>
+      ${marking && f >= 0 ? adj(k, "sm", "début −1") + adj(k, "sp", "début +1") + adj(k, "em", "fin −1") + adj(k, "ep", "fin +1") : ""}</div></div>`;
+  }).join("");
+  const sug = marking ? suggestRepeats() : [];
+  $("marklist").innerHTML = (rows || '<p class="muted">Aucun passage ignoré pour l\'instant.</p>') + (marking ? `<p class="muted" style="margin:8px 0 4px">${pending === null ? "Touche ✂️ sur la première ligne du passage, puis sur la dernière." : `Début : ligne ${pending + 1}. Touche ✂️ sur la dernière ligne (ou sur la même ligne pour annuler).`}</p>` : "")
+    + (sug.length ? `<p class="muted" style="margin:8px 0 4px">Lignes qui reviennent à l'identique (suggestion) :</p>` + sug.map((x, k) => `<div class="mk"><div><span class="muted">lignes ${x.from + 1} à ${x.to + 1} (${mmss(cues[x.from].start)}) répètent les lignes ${x.of + 1}…</span></div><div class="row"><button class="sec" data-mk="shear:${x.from}">🔊</button><button data-mk="sadd:${x.from}:${x.to}">✂️ Ignorer</button></div></div>`).join("") : "");
+}
+function markAction(act) {
+  const [w, a, b] = act.split(":"), k = +a, p = skips[k];
+  if (w === "shear") return goTo(+a);
+  if (w === "sadd") return addPassage(cues[+a].start, endOf(+b), "Répétition");
+  if (!p) return;
+  const f = firstIdx(p), l = lastIdx(p);
+  if (w === "hear") return goTo(f);
+  if (w === "del") { skips.splice(k, 1); return changedSkips(); }
+  if (w === "ren") { const n = prompt("Nom du passage :", p.name); if (n === null) return; p.name = n.trim().slice(0, 40) || p.name; return changedSkips(); }
+  let na = p.a, nb = p.b;
+  if (w === "sm" && f > 0) na = cues[f - 1].start;
+  else if (w === "sp" && f < l) na = cues[f + 1].start;
+  else if (w === "em" && l > f) nb = endOf(l - 1);
+  else if (w === "ep" && l < cues.length - 1) nb = endOf(l + 1);
+  else return;
+  if (overlaps(na, nb, p)) return toast("Cela chevaucherait un autre passage.");
+  p.a = na; p.b = nb; changedSkips();
+}
+
 function renderSub() {
   const el = $("sub");
   el.className = (opts.rom ? "show-rom " : "") + (opts.sens ? "show-sens " : "") + (opts.blur ? "hidden-th" : "");
@@ -380,12 +469,13 @@ function renderList() {
   $("tab-t").className = tab === "t" ? "on" : "sec"; $("tab-u").className = tab === "u" ? "on" : "sec";
   const el = $("list");
   renderTrState();
-  renderTiming();
+  renderTiming(); renderMarks();
   if (tab === "t") {
     el.innerHTML = cues.length ? (summary && opts.fr ? `<div id="summary"><b>Sens général</b><br>${esc(summary)}</div>` : "") + cues.map((c, i) => {
       const s = Math.floor(c.start);
       const pin = timing ? `<button class="sec pin" data-pin="${i}" title="Cette phrase commence maintenant" aria-label="Caler la phrase ${i + 1} ici">📍</button>` : "";
-      return `<div class="cue${i === cur ? " cur" : ""}" data-cue="${i}"><time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><div><span lang="th">${esc(c.text)}</span>${trHTML(c)}</div>${pin}</div>`;
+      const sk = passageAt(c.start), cut = marking ? `<button class="${pending === i ? "" : "sec "}pin" data-mark="${i}" title="Début ou fin d'un passage à ignorer" aria-label="Marquer la ligne ${i + 1}">✂️</button>` : "";
+      return `<div class="cue${i === cur ? " cur" : ""}${sk ? " skip" : ""}" data-cue="${i}"><time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><div><span lang="th">${esc(c.text)}</span>${sk ? ` <small class="muted">🚫 ${esc(sk.name)}</small>` : ""}${trHTML(c)}</div>${cut}${pin}</div>`;
     }).join("") : '<p class="muted">La transcription apparaîtra ici.</p>';
     return;
   }
@@ -492,7 +582,7 @@ const putVideo = v => ownDB("readwrite", s => s.put(v, vKey(v.id)));
 const allVideos = () => ownDB("readonly", s => s.getAll(IDBKeyRange.bound("video:", "video:\uffff")));
 function saveVideo() {
   if (!videoId || !cues.length) return;
-  const rec = { ...info, id: videoId, title, renamed, subs: appliedSubs, offset, tr, summary, total: cues.length, done: cues.length - missing().length, updated: Date.now() };
+  const rec = { ...info, id: videoId, title, renamed, subs: appliedSubs, offset, tr, summary, skips, total: activeCount(), done: activeCount() - missing().length, updated: Date.now() };
   store.set("thai_video_last", videoId);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   return putVideo(rec).catch(() => toast("Enregistrement impossible : ce navigateur refuse le stockage (navigation privée ou disque plein ?)."));
@@ -536,8 +626,9 @@ async function loadVideo(id) {
     pos: saved ? saved.pos || saved.updated : Date.now(), posAt: (saved && saved.posAt) || 0 };
   if (!keep) {
     $("subs").value = saved ? saved.subs : ""; offset = saved ? saved.offset : 0;
-    tr = (saved && saved.tr) || {}; summary = (saved && saved.summary) || "";
+    tr = (saved && saved.tr) || {}; summary = (saved && saved.summary) || ""; skips = cleanSkips(saved && saved.skips);
   }
+  pending = null; freePass = null;
   $("transwer").value = ""; $("trmanual").hidden = true;
   applySubs(false); store.set("thai_video_last", id);
   if (keep) saveVideo();
@@ -573,13 +664,17 @@ function goTo(i) {
   if (!cues.length) return needSubs();
   i = Math.max(0, Math.min(cues.length - 1, i));
   setCur(i);
-  stopAt = i;
+  stopAt = i; freePass = passageAt(cues[i].start) || null;
   if (ready) { player.seekTo(Math.max(0, cues[i].start + offset), true); player.playVideo(); }
 }
 function tick() {
   fetchTitle();
   if (!ready || !cues.length || !player.getCurrentTime) return;
   const t = player.getCurrentTime() - offset, playing = player.getPlayerState() === 1;
+  // Passage marqué : on saute directement à sa fin (sauf si tu viens de choisir une de ses lignes).
+  const pass = passageAt(t);
+  if (!pass) freePass = null;
+  else if (playing && opts.skipauto && pass !== freePass) { stopAt = null; player.seekTo(pass.b + offset, true); return; }
   // Fin de la phrase suivie : pause ou boucle.
   if (playing && stopAt !== null && cues[stopAt]) {
     const c = cues[stopAt];
@@ -760,7 +855,7 @@ $("libgrid").onclick = async e => {
   if (what === "delete" && confirm(`Supprimer « ${nameOf(v)} » avec ses sous-titres et ses traductions ?`)) {
     await ownDB("readwrite", s => s.delete(vKey(v.id)));
     library = library.filter(x => x.id !== v.id); picked.delete(v.id);
-    if (v.id === videoId) { $("subs").value = ""; tr = {}; summary = ""; offset = 0; applySubs(false); }
+    if (v.id === videoId) { $("subs").value = ""; tr = {}; summary = ""; offset = 0; skips = []; applySubs(false); }
     if (store.get("thai_video_last", "") === v.id) store.set("thai_video_last", "");
     renderLibrary();
   }
@@ -797,7 +892,9 @@ async function importLibrary(file) {
       const placed = old && (old.posAt || 0) >= (v.posAt || 0) ? old : v;
       rec.pos = Number(placed.pos) || Number(placed.updated) || Date.now(); rec.posAt = placed.posAt || 0;
       const list = parseSubs(rec.subs);
-      rec.total = list.length; rec.done = list.filter(c => rec.tr[cueKey(c)]).length;
+      rec.skips = cleanSkips(rec.skips);
+      const open = list.filter(c => !rec.skips.some(p => c.start >= p.a - 0.01 && c.start < p.b - 0.01));
+      rec.total = open.length; rec.done = open.filter(c => rec.tr[cueKey(c)]).length;
       await putVideo(rec); old ? merged++ : added++;
     }
   } catch (e) { return toast("L'import s'est interrompu : le navigateur refuse l'enregistrement."); }
@@ -834,8 +931,11 @@ $("t-time").onclick = () => { timing = !timing; renderList(); };
 $("undo").onclick = undoTiming;
 $("subfile").onchange = async e => { const f = e.target.files[0]; if (f) { $("subs").value = await f.text(); $("apply").click(); } e.target.value = ""; };
 $("lexfiles").onchange = async e => { await importLexFiles([...e.target.files]); e.target.value = ""; };
-$("prev").onclick = () => goTo(cur - 1);
-$("next").onclick = () => goTo(cur + 1);
+$("prev").onclick = () => goTo(stepFrom(cur, -1));
+$("next").onclick = () => goTo(stepFrom(cur, 1));
+$("t-mark").onclick = () => { marking = !marking; pending = null; renderList(); };
+$("skipauto").onchange = () => { opts.skipauto = $("skipauto").checked; store.set("thai_video_opts", opts); };
+$("markbox").onclick = e => { const b = e.target.closest("[data-mk]"); if (b) markAction(b.dataset.mk); };
 $("replay").onclick = () => goTo(cur < 0 ? 0 : cur);
 $("play").onclick = () => { if (!ready) return; if (player.getPlayerState() === 1) player.pauseVideo(); else { if (cur >= 0 && player.getCurrentTime() - offset < cues[cur].end - 0.2) stopAt = cur; player.playVideo(); } };
 $("speed").onchange = () => ready && player.setPlaybackRate(+$("speed").value);
@@ -867,6 +967,7 @@ $("sub").onclick = e => {
 };
 $("list").onclick = e => {
   const pin = e.target.closest("[data-pin]"); if (pin) return retime(+pin.dataset.pin);
+  const mk = e.target.closest("[data-mark]"); if (mk) return markCue(+mk.dataset.mark);
   const c = e.target.closest("[data-cue]"); if (c) return goTo(+c.dataset.cue);
   const del = e.target.closest("[data-del]"); if (del) { delete unknown[del.dataset.del]; saveUnknown(); return renderList(); }
   const act = e.target.closest("[data-act]")?.dataset.act;
