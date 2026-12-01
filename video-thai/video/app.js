@@ -233,7 +233,7 @@ function parseSubs(text) {
 let cues = [], cur = -1, videoId = "", offset = 0, tab = "t", selected = null;
 let tr = {}, summary = "", title = "", renamed = false, appliedSubs = "";
 let info = { channel: "", folder: "", folderAt: 0, pos: 0, posAt: 0 };
-const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false, skipauto: true }, store.get("thai_video_opts", {}));
+const opts = Object.assign({ rom: false, sens: false, blur: false, fr: true, autopause: false, loop: false, skipauto: true, endnext: true }, store.get("thai_video_opts", {}));
 let unknown = store.get("thai_video_unknown", {}), ignored = new Set(store.get("thai_video_ignored", []));
 
 function wordsHTML(c, ci) {
@@ -347,11 +347,27 @@ function retime(i) {
     c.start = t; c.end = Math.min(c.end + delta, limit);
     if (c.end < t + 0.3) c.end = Math.min(limit, t + 2);
   }
-  if (prev && (joined || prev.end > c.start)) prev.end = c.start;
+  if (prev && (joined || prev.end > c.start || opts.endnext)) prev.end = c.start;
+  // La fin d'une phrase suit le début de la suivante : plus besoin de la régler à la main.
+  if (opts.endnext && !follow && list[i + 1] && list[i + 1].start > t + 0.3) c.end = list[i + 1].start;
   undo.push({ subs: appliedSubs, tr: { ...tr } });
   if (undo.length > 100) undo.shift();
   useTimes(toSRT(list), i);
   toast(`Phrase ${i + 1} calée (${delta > 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("fr", { maximumFractionDigits: 1 })} s).`);
+}
+// Place la fin de la phrase i à l'instant affiché par la vidéo.
+function retimeEnd(i) {
+  if (!ready || !player.getCurrentTime) return toast("La vidéo n'est pas prête.");
+  if ($("subs").value !== appliedSubs) return toast("Tu as modifié le texte : clique d'abord sur « Utiliser ces sous-titres ».");
+  const t = Math.round((player.getCurrentTime() - offset) * 1000) / 1000, list = cues.map(c => ({ ...c })), c = list[i], next = list[i + 1];
+  if (t < c.start + 0.2) return toast("La fin doit venir après le début de la phrase.");
+  if (next && t > next.start + 0.001) return toast("Ce moment dépasse le début de la phrase suivante : cale d'abord la suivante.");
+  if (Math.abs(t - c.end) < 0.001) return;
+  const old = c.end; c.end = t;
+  undo.push({ subs: appliedSubs, tr: { ...tr } });
+  if (undo.length > 100) undo.shift();
+  useTimes(toSRT(list), i);
+  toast(`Fin de la phrase ${i + 1} calée (${t < old ? "−" : "+"}${Math.abs(t - old).toLocaleString("fr", { maximumFractionDigits: 1 })} s).`);
 }
 function useTimes(srt, i) {
   const before = cues, scroll = $("list").scrollTop;
@@ -366,7 +382,7 @@ function undoTiming() {
 function renderTiming() {
   $("timebox").hidden = tab !== "t" || !cues.length;
   $("t-time").className = timing ? "on" : "sec"; $("t-time").setAttribute("aria-pressed", timing);
-  $("timetools").hidden = !timing; $("undo").disabled = !undo.length;
+  $("timetools").hidden = !timing; $("endnext").checked = !!opts.endnext; $("undo").disabled = !undo.length;
 }
 
 // ---------- Passages à ignorer (pub, intro répétée…) ----------
@@ -473,7 +489,7 @@ function renderList() {
   if (tab === "t") {
     el.innerHTML = cues.length ? (summary && opts.fr ? `<div id="summary"><b>Sens général</b><br>${esc(summary)}</div>` : "") + cues.map((c, i) => {
       const s = Math.floor(c.start);
-      const pin = timing ? `<button class="sec pin" data-pin="${i}" title="Cette phrase commence maintenant" aria-label="Caler la phrase ${i + 1} ici">📍</button>` : "";
+      const pin = timing ? `<button class="sec pin" data-pin="${i}" title="Cette phrase commence maintenant" aria-label="Caler le début de la phrase ${i + 1} ici">📍</button><button class="sec pin" data-pinend="${i}" title="Cette phrase se termine maintenant" aria-label="Caler la fin de la phrase ${i + 1} ici">⏹</button>` : "";
       const sk = passageAt(c.start), cut = marking ? `<button class="${pending === i ? "" : "sec "}pin" data-mark="${i}" title="Début ou fin d'un passage à ignorer" aria-label="Marquer la ligne ${i + 1}">✂️</button>` : "";
       return `<div class="cue${i === cur ? " cur" : ""}${sk ? " skip" : ""}" data-cue="${i}"><time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><div><span lang="th">${esc(c.text)}</span>${sk ? ` <small class="muted">🚫 ${esc(sk.name)}</small>` : ""}${trHTML(c)}</div>${cut}${pin}</div>`;
     }).join("") : '<p class="muted">La transcription apparaîtra ici.</p>';
@@ -929,6 +945,7 @@ $("url").onkeydown = e => { if (e.key === "Enter") $("load").click(); };
 $("apply").onclick = () => { const before = cues; undo = []; applySubs(true); if (cues.length) { carryTranslations(before); saveVideo(); renderSub(); renderList(); } };
 $("t-time").onclick = () => { timing = !timing; renderList(); };
 $("undo").onclick = undoTiming;
+$("endnext").onchange = () => { opts.endnext = $("endnext").checked; store.set("thai_video_opts", opts); };
 $("subfile").onchange = async e => { const f = e.target.files[0]; if (f) { $("subs").value = await f.text(); $("apply").click(); } e.target.value = ""; };
 $("lexfiles").onchange = async e => { await importLexFiles([...e.target.files]); e.target.value = ""; };
 $("prev").onclick = () => goTo(stepFrom(cur, -1));
@@ -967,6 +984,7 @@ $("sub").onclick = e => {
 };
 $("list").onclick = e => {
   const pin = e.target.closest("[data-pin]"); if (pin) return retime(+pin.dataset.pin);
+  const pe = e.target.closest("[data-pinend]"); if (pe) return retimeEnd(+pe.dataset.pinend);
   const mk = e.target.closest("[data-mark]"); if (mk) return markCue(+mk.dataset.mark);
   const c = e.target.closest("[data-cue]"); if (c) return goTo(+c.dataset.cue);
   const del = e.target.closest("[data-del]"); if (del) { delete unknown[del.dataset.del]; saveUnknown(); return renderList(); }
