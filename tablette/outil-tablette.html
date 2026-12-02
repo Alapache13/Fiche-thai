@@ -898,6 +898,8 @@ function openNote(id,wantEdit){const pg=curPage();if(!pg)return;const n=(pg.note
  place();const br=box.getBoundingClientRect();if(br.bottom>innerHeight-8)vp.scrollTop+=br.bottom-innerHeight+16;
  refreshMarkers()}
 window.__note={open:openNote,close:closeNote};
+/* Filet de sécurité iOS : si Safari a zoomé la page (focus d'un champ, pincement natif), on revient à 100 % */
+(()=>{const vv=window.visualViewport;if(!vv)return;let tm=0;const chk=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(vv.scale>1.03&&!ptrs.size)unzoomView()},350)};vv.addEventListener("resize",chk);setTimeout(chk,800)})();
 
 /* ════════════ 🔊 Écouter un mot (texte du PDF) ════════════ */
 function thaiFix(t){
