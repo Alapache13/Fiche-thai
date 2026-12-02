@@ -20,7 +20,7 @@
 :root[data-page=sepia] .thumb canvas,:root[data-page=sepia] .paper .bg{filter:sepia(.28) saturate(.9) brightness(.97)}
 :root[data-page=sepia] .paper{background:#f4ecd8}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
-.app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{display:flex;flex-direction:column;position:fixed;left:0;top:0;right:0;bottom:0;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .hidden{display:none!important}
 .muted{color:var(--muted);font-size:.9rem;line-height:1.45}
 header.top{height:56px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;flex-shrink:0}
