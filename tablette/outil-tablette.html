@@ -898,6 +898,14 @@ function openNote(id,wantEdit){const pg=curPage();if(!pg)return;const n=(pg.note
  place();const br=box.getBoundingClientRect();if(br.bottom>innerHeight-8)vp.scrollTop+=br.bottom-innerHeight+16;
  refreshMarkers()}
 window.__note={open:openNote,close:closeNote};
+/* L'application se cale sur la zone VISIBLE (visualViewport) : fenêtre redimensionnée (Stage Manager), zoom du navigateur, clavier */
+(()=>{const vv=window.visualViewport,app=document.querySelector(".app");if(!vv||!app)return;let raf=0,key="";
+ const fit=()=>{raf=0;const l=vv.offsetLeft,t=vv.offsetTop,w=vv.width,h=vv.height;if(!(w>100&&h>100))return;const k=[l,t,w,h].map(v=>Math.round(v*2)).join("|");if(k===key)return;key=k;
+  app.style.right="auto";app.style.bottom="auto";app.style.left=l+"px";app.style.top=t+"px";app.style.width=w+"px";app.style.height=h+"px";
+  if(Math.abs(w-innerWidth)>2||Math.abs(h-innerHeight)>2)dlog("📐 zone visible "+Math.round(w)+"×"+Math.round(h)+" · fenêtre "+innerWidth+"×"+innerHeight+" · échelle "+vv.scale.toFixed(2));
+  if(S.fit&&curPage())setZoom(fitZoom())};
+ const q=()=>{if(!raf)raf=requestAnimationFrame(fit)};
+ vv.addEventListener("resize",q);vv.addEventListener("scroll",q);window.addEventListener("resize",q);window.addEventListener("orientationchange",q);setInterval(q,500);q()})();
 /* Filet de sécurité iOS : si Safari a zoomé la page (focus d'un champ, pincement natif), on revient à 100 % */
 (()=>{const vv=window.visualViewport;if(!vv)return;let tm=0;const chk=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(vv.scale>1.03&&!ptrs.size)unzoomView()},350)};vv.addEventListener("resize",chk);setTimeout(chk,800)})();
 
