@@ -255,18 +255,41 @@ function trCode() {
   return h.toString(36);
 }
 const missing = () => cues.map((c, i) => i).filter(i => !tr[cueKey(cues[i])] && !isSkipped(i));
+const nCheck = () => cues.filter(c => tr[cueKey(c)] && tr[cueKey(c)].check).length;
 const activeCount = () => cues.filter((c, i) => !isSkipped(i)).length;
 function trHTML(c) {
   const t = c && tr[cueKey(c)];
   if (!opts.fr || !t) return "";
-  return `<span class="fr">${esc(t.fr)}</span>${t.doute ? `<span class="doubt">⚠️ ${esc(t.doute)}</span>` : ""}`;
+  const i = cues.indexOf(c);
+  const check = t.check ? `<span class="doubt">⚠️ à vérifier : le texte thaï a changé${t.was ? ` (avant : <span lang="th">${esc(t.was)}</span>)` : ""}<span class="trfix"><button class="sec" data-keep="${i}">Garder</button><button class="sec" data-retr="${i}">Retraduire</button></span></span>` : "";
+  return `<span class="fr">${esc(t.fr)}</span>${check}${t.doute ? `<span class="doubt">⚠️ ${esc(t.doute)}</span>` : ""}`;
+}
+// Texte thaï corrigé à la même place : l'ancienne traduction est gardée, marquée « à vérifier ».
+function carryEdited(before) {
+  const used = new Set(cues.map(cueKey)), old = before.filter(o => tr[cueKey(o)] && !used.has(cueKey(o)));
+  let n = 0;
+  cues.forEach(c => {
+    if (tr[cueKey(c)]) return;
+    const k = old.findIndex(o => Math.abs(o.start - c.start) < 0.05);
+    if (k < 0) return;
+    const o = old.splice(k, 1)[0], t = tr[cueKey(o)];
+    tr[cueKey(c)] = { fr: t.fr, doute: t.doute || "", check: true, was: t.check && t.was ? t.was : o.text }; n++;
+  });
+  return n;
+}
+function fixTr(btn) {
+  const i = +(btn.dataset.keep ?? btn.dataset.retr), c = cues[i], t = c && tr[cueKey(c)];
+  if (!t) return;
+  if (btn.dataset.keep !== undefined) { delete t.check; delete t.was; }
+  else { delete tr[cueKey(c)]; toast("Cette ligne sera dans la prochaine demande de traduction."); }
+  saveVideo(); renderSub(); renderList();
 }
 function renderTrState() {
   $("trbox").hidden = tab !== "t" || !cues.length;
   const left = missing().length, total = activeCount(), done = total - left;
   $("trcopy").hidden = !left;
   $("trcopy").textContent = left > BATCH || done ? `🌐 Copier la demande (${Math.min(BATCH, left)} phrases)` : "🌐 Copier la demande de traduction";
-  $("trstate").textContent = !cues.length ? "" : (!left ? `✅ Les ${total} lignes sont traduites.` : `${done} ligne(s) traduite(s) sur ${total}.`) + (skips.length ? ` (${cues.length - total} ignorée(s))` : "");
+  $("trstate").textContent = !cues.length ? "" : (!left ? `✅ Les ${total} lignes sont traduites.` : `${done} ligne(s) traduite(s) sur ${total}.`) + (skips.length ? ` (${cues.length - total} ignorée(s))` : "") + (nCheck() ? ` ⚠️ ${nCheck()} à vérifier.` : "");
 }
 function translatePrompt() {
   const ids = missing().slice(0, BATCH);
@@ -942,7 +965,8 @@ function toggleBtns() {
 });
 $("load").onclick = () => { const id = parseId($("url").value); if (id) closeLibrary(); id ? loadVideo(id) : toast("Je ne reconnais pas ce lien YouTube."); };
 $("url").onkeydown = e => { if (e.key === "Enter") $("load").click(); };
-$("apply").onclick = () => { const before = cues; undo = []; applySubs(true); if (cues.length) { carryTranslations(before); saveVideo(); renderSub(); renderList(); } };
+$("apply").onclick = () => { const before = cues; undo = []; applySubs(true); if (cues.length) { carryTranslations(before); const n = carryEdited(before); saveVideo(); renderSub(); renderList(); if (n) toast(`${n} traduction(s) gardée(s) et marquée(s) « à vérifier ».`); } };
+$("trans").onclick = e => { const b = e.target.closest("[data-keep],[data-retr]"); if (b) fixTr(b); };
 $("t-time").onclick = () => { timing = !timing; renderList(); };
 $("undo").onclick = undoTiming;
 $("endnext").onchange = () => { opts.endnext = $("endnext").checked; store.set("thai_video_opts", opts); };
@@ -983,6 +1007,7 @@ $("sub").onclick = e => {
   showWord(t.t, c.text); renderSub();
 };
 $("list").onclick = e => {
+  const fix = e.target.closest("[data-keep],[data-retr]"); if (fix) return fixTr(fix);
   const pin = e.target.closest("[data-pin]"); if (pin) return retime(+pin.dataset.pin);
   const pe = e.target.closest("[data-pinend]"); if (pe) return retimeEnd(+pe.dataset.pinend);
   const mk = e.target.closest("[data-mark]"); if (mk) return markCue(+mk.dataset.mark);
