@@ -69,6 +69,19 @@ summary{cursor:pointer;font-weight:700}
 .vid label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .vid input[type=checkbox]{width:22px;height:22px;flex:none}
 .vid select{width:100%}
+.rcfg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.rcfg label{display:flex;gap:6px;align-items:center;font-size:14px}
+.rcfg input[type=range]{width:110px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chips button{padding:3px 10px;font-size:12px;min-height:0}
+.rw{border-top:1px solid var(--border);padding:8px 0}
+.rw .rh{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rw .th{font-size:24px}
+.rw .rs{flex:1;min-width:140px}
+.rw details{margin-top:4px}
+.rw details button{display:block;width:100%;text-align:left;margin-top:4px;font-weight:400}
+.rw .badge{background:#7c3aed}
+.rw .ex{background:#0d9488}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--accent);color:#000;padding:10px 16px;border-radius:8px;font-weight:700;display:none;max-width:92%;z-index:9}
 </style>
 </head>
@@ -95,6 +108,22 @@ summary{cursor:pointer;font-weight:700}
     <div class="row" id="folders" style="margin-top:8px"></div>
     <div class="row" id="foldertools" style="margin-top:8px"></div>
     <div class="row" id="selbar" style="margin-top:8px" hidden><b id="selcount"></b><select id="selmove" aria-label="Ranger la sélection"></select><button class="sec" id="selnone">Tout désélectionner</button></div>
+  </div>
+  <div class="card-wrap">
+    <details class="card" id="recur">
+      <summary>🔁 Mots qui reviennent d'une vidéo à l'autre</summary>
+      <p class="muted" style="margin-top:8px">Les mots et expressions de ton lexique présents dans plusieurs vidéos différentes : ce sont ceux qui valent la peine d'être révisés.</p>
+      <div class="rcfg">
+        <label>Dans <select id="r-scope"></select></label>
+        <label>Mots : au moins <input type="range" id="r-words" min="2" max="10"> <b id="r-wv"></b> vidéos</label>
+        <label>Expressions : au moins <input type="range" id="r-exprs" min="2" max="10"> <b id="r-ev"></b> vidéos</label>
+      </div>
+      <div class="muted">Masquer ces catégories (mots outils) :</div>
+      <div class="chips" id="r-cats"></div>
+      <div class="row"><label class="row" style="gap:6px"><input type="checkbox" id="r-known" style="width:20px;height:20px"> Afficher aussi les mots que je connais</label><button class="sec" id="r-copy">📋 Copier la liste</button></div>
+      <p class="muted" id="r-state" style="margin:8px 0"></p>
+      <div id="r-list"></div>
+    </details>
   </div>
   <div id="libgrid"></div>
 </section>

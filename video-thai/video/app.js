@@ -824,7 +824,7 @@ async function openLibrary() {
 }
 function closeLibrary() { $("lib").hidden = true; document.querySelector("main").hidden = false; }
 function renderLibrary() {
-  renderFolders();
+  renderFolders(); renderRecur();
   const q = plain($("libsearch").value);
   // Une recherche porte sur le dossier affiché, titre et chaîne.
   const inFolder = view !== "*" && view, all = inFolder ? ordered(view) : library;
@@ -1036,6 +1036,102 @@ document.addEventListener("keydown", e => {
 });
 // Au retour depuis le constructeur, relit le lexique.
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLexicon(); });
+
+// ---------- Mots qui reviennent d'une vidéo à l'autre ----------
+const recur = Object.assign({ words: 3, exprs: 2, scope: "*", showKnown: false,
+  hide: ["Sujet", "Particule", "Particule finale", "Négation", "Marqueur", "Classificateur", "Démonstratif"] }, store.get("thai_video_recur", {}));
+let known = new Set(store.get("thai_video_known", []));
+const recurCache = new Map();
+const saveRecur = () => store.set("thai_video_recur", recur);
+// Mots du lexique présents dans une vidéo (passages à ignorer exclus) : nombre d'occurrences et première phrase.
+function videoWords(v) {
+  const sig = (v.updated || 0) + "|" + (v.subs || "").length, hit = recurCache.get(v.id);
+  if (hit && hit.sig === sig && hit.index === index) return hit.map;
+  const sk = cleanSkips(v.skips), map = new Map();
+  for (const c of parseSubs(v.subs || "")) {
+    if (sk.some(p => c.start >= p.a - 0.01 && c.start < p.b - 0.01)) continue;
+    for (const t of analyze(c.text)) {
+      if (t.plain || !t.entries) continue;
+      const k = normThai(t.t), r = map.get(k) || { n: 0, at: c.start, text: c.text };
+      r.n++; map.set(k, r);
+    }
+  }
+  recurCache.set(v.id, { sig, index, map });
+  return map;
+}
+const isExpr = a => a.entries.some(e => e.sp);
+function recurData() {
+  const vids = library.filter(v => v.subs && (recur.scope === "*" || (v.folder || "") === recur.scope));
+  const all = new Map();
+  for (const v of vids) for (const [k, r] of videoWords(v)) {
+    let a = all.get(k); if (!a) all.set(k, a = { k, entries: index.get(k) || [], n: 0, vids: [] });
+    if (!a.entries.length) continue;
+    a.n += r.n; a.vids.push({ v, at: r.at, text: r.text, n: r.n });
+  }
+  return { vids, all: [...all.values()].filter(a => a.entries.length) };
+}
+function recurRows() {
+  const { vids, all } = recurData();
+  const kept = all.filter(a => {
+    if (known.has(a.k) && !recur.showKnown) return false;
+    if (isExpr(a)) return a.vids.length >= recur.exprs;
+    return a.vids.length >= recur.words && !recur.hide.includes(a.entries[0].cat);
+  }).sort((a, b) => b.vids.length - a.vids.length || b.n - a.n || a.k.localeCompare(b.k, "th"));
+  return { vids, all, kept };
+}
+function rowHTML(a) {
+  const e = a.entries[0], isK = known.has(a.k);
+  return `<div class="rw" data-k="${esc(a.k)}"><div class="rh"><b class="th" lang="th">${esc(a.k)}</b>
+    <span class="rs"><b>${esc(e.rom || "")}</b> : ${esc(glosses(e).slice(0, 2).join(" / "))}</span>
+    <span class="badge${isExpr(a) ? " ex" : ""}">${a.vids.length} vidéos · ${a.n}×</span>
+    <button class="sec" data-r="say" aria-label="Écouter">🔊</button>
+    <button class="sec" data-r="know">${isK ? "↩ À revoir" : "✓ Je connais"}</button></div>
+    <details><summary class="muted">Voir où</summary>${a.vids.map(x => `<button class="sec" data-r="open" data-v="${esc(x.v.id)}" data-at="${x.at}"><span class="muted">▶ ${esc(nameOf(x.v))} · ${mmss(x.at)}</span><br><span lang="th">${esc(x.text)}</span></button>`).join("")}</details></div>`;
+}
+function renderRecur() {
+  if (!$("recur").open) return;
+  $("r-scope").innerHTML = `<option value="*">toutes les vidéos</option>` + folderNames().map(f => `<option value="${esc(f)}"${recur.scope === f ? " selected" : ""}>dossier « ${esc(f)} »</option>`).join("");
+  if (!folderNames().includes(recur.scope)) recur.scope = "*";
+  $("r-scope").value = recur.scope;
+  $("r-words").value = recur.words; $("r-exprs").value = recur.exprs; $("r-known").checked = recur.showKnown;
+  $("r-wv").textContent = recur.words; $("r-ev").textContent = recur.exprs;
+  if (!index.size) { $("r-state").textContent = "Aucun lexique trouvé : ouvre le constructeur une fois, puis reviens ici."; $("r-list").innerHTML = ""; $("r-cats").innerHTML = ""; return; }
+  const { vids, all, kept } = recurRows();
+  const cats = {}; all.filter(a => !isExpr(a)).forEach(a => { const c = a.entries[0].cat; cats[c] = (cats[c] || 0) + 1; });
+  $("r-cats").innerHTML = Object.keys(cats).sort().map(c => `<button class="${recur.hide.includes(c) ? "" : "sec"}" data-cat="${esc(c)}" aria-pressed="${recur.hide.includes(c)}">${recur.hide.includes(c) ? "🚫 " : ""}${esc(c)}</button>`).join("");
+  const ex = kept.filter(isExpr), wd = kept.filter(a => !isExpr(a));
+  $("r-state").textContent = vids.length < 3 ? `Seulement ${vids.length} vidéo(s) avec sous-titres dans ce choix : la liste sera plus utile avec davantage de vidéos.`
+    : `${vids.length} vidéos analysées · ${ex.length} expression(s) · ${wd.length} mot(s).`;
+  $("r-list").innerHTML = (ex.length ? `<h3 style="margin:10px 0 0">Expressions et collocations</h3>${ex.map(rowHTML).join("")}` : "")
+    + (wd.length ? `<h3 style="margin:14px 0 0">Mots</h3>${wd.map(rowHTML).join("")}` : "")
+    + (!kept.length ? `<p class="muted">Rien à ce seuil. Baisse le nombre de vidéos requis.</p>` : "");
+}
+async function openAt(id, start) {
+  closeLibrary(); $("url").value = "https://www.youtube.com/watch?v=" + id; await loadVideo(id);
+  for (let i = 0; i < 50 && !ready; i++) await new Promise(r => setTimeout(r, 100));
+  const i = cues.findIndex(c => Math.abs(c.start - start) < 0.05); if (i >= 0) goTo(i);
+}
+$("recur").ontoggle = renderRecur;
+$("r-scope").onchange = e => { recur.scope = e.target.value; saveRecur(); renderRecur(); };
+$("r-words").oninput = e => { recur.words = +e.target.value; saveRecur(); renderRecur(); };
+$("r-exprs").oninput = e => { recur.exprs = +e.target.value; saveRecur(); renderRecur(); };
+$("r-known").onchange = e => { recur.showKnown = e.target.checked; saveRecur(); renderRecur(); };
+$("r-cats").onclick = e => {
+  const c = e.target.closest("[data-cat]")?.dataset.cat; if (!c) return;
+  recur.hide = recur.hide.includes(c) ? recur.hide.filter(x => x !== c) : [...recur.hide, c]; saveRecur(); renderRecur();
+};
+$("r-list").onclick = e => {
+  const b = e.target.closest("[data-r]"); if (!b) return;
+  const k = b.closest(".rw").dataset.k;
+  if (b.dataset.r === "say") say(k, false);
+  if (b.dataset.r === "know") { known.has(k) ? known.delete(k) : known.add(k); store.set("thai_video_known", [...known]); renderRecur(); }
+  if (b.dataset.r === "open") openAt(b.dataset.v, +b.dataset.at);
+};
+$("r-copy").onclick = () => {
+  const { kept } = recurRows();
+  if (!kept.length) return toast("Rien à copier avec ces réglages.");
+  copyText(kept.map(a => [a.k, a.entries[0].rom || "", glosses(a.entries[0]).slice(0, 2).join(" / "), a.vids.length, isExpr(a) ? "expression" : a.entries[0].cat].join("\t")).join("\n"), `${kept.length} ligne(s) copiée(s) : thaï, romanisation, sens, nombre de vidéos, catégorie.`);
+};
 
 toggleBtns(); renderSub(); renderList();
 loadLexicon().then(migrate).then(() => {
