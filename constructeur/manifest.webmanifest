@@ -1,7 +1,7 @@
 {
   "name": "Générateur de phrases thaï",
   "short_name": "Thaï",
-  "start_url": "./",
+  "start_url": "index_constructeur.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
