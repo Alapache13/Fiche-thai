@@ -196,6 +196,7 @@
     <button class="ghost" onclick="stopSpeak()">⏹ Stop</button>
     <button class="claude-btn" onclick="askClaudeUnknownAll()">🤖 Demander les mots inconnus à Claude</button>
     <button class="claude-btn" onclick="askClaudeTranslate()">🤖 Demander la traduction du texte</button>
+    <button class="claude-btn" onclick="askClaudeVerify()">🤖 Vérifier cette phrase</button>
     <button class="claude-btn" onclick="pasteAndImport()">📥 Coller la réponse de Claude et importer</button>
   </div>
 </div>
@@ -343,7 +344,7 @@
   </div>
 </div>
 
-<div id="tone-modal" onclick="if(event.target===this)closeTone()"><div id="tone-sheet"><div id="tone-head"><b>🔊 Pourquoi ce ton ?</b><button id="tone-test" class="ghost" onclick="toggleToneTest()">🎯 Me tester</button><button class="secondary" onclick="closeTone()">✕</button></div><div id="tone-body"></div></div></div>
+<div id="tone-modal" onclick="if(event.target===this)closeTone()"><div id="tone-sheet"><div id="tone-head"><b>🔊 Pourquoi ce ton ?</b><button id="tone-test" class="ghost" onclick="toggleToneTest()">🎯 Me tester</button><button class="secondary" onclick="closeTone()">✕</button></div><div id="tone-body"></div><p style="color:var(--muted); font-size:12px; margin:10px 2px 2px;">Ce moteur applique les règles du thaï standard. Il ne connaît pas toutes les exceptions, les emprunts non listés ni les variantes régionales. En cas de désaccord avec ta romanisation, demande à ton prof.</p></div></div>
 <script>
   const LEX_KEY = "thai_lexicon_db_v4";
   const PHRASES_KEY = "thai_phrases_db_v1";
@@ -1035,7 +1036,8 @@ Réponds UNIQUEMENT avec un tableau JSON dans un bloc de code (rien après), un 
         return `<tr><td style="font-weight:bold; color:${color}">${badge}${w.thai}</td><td><span class="badge" style="background:${color}">${w.cat}</span></td><td>${lexCell(w)}</td><td style="white-space:nowrap;"><button class="secondary" style="padding:5px 8px; font-size:12px;" onclick="speakLex('${w.id}')" title="Écouter">🗣️</button> <button class="secondary" style="padding:5px 8px; font-size:12px;" onclick="toneForLex('${w.id}')" title="Pourquoi ce ton ?">🔊</button> <button class="secondary" style="padding:5px 8px; font-size:12px;" onclick="editWordFromLexicon('${w.id}')">✏️</button> <button class="danger" onclick="deleteWord('${w.id}')">×</button></td></tr>`;
       });
     lexAll = rows; lexShown = Math.min(lexLimit, rows.length);
-    tbody.innerHTML = rows.slice(0, lexShown).join("") + lexMoreRow();
+    tbody.innerHTML = rows.length ? rows.slice(0, lexShown).join("") + lexMoreRow()
+      : `<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--muted);">${lexicon.length ? "Aucun mot ne correspond. Il n'est peut-être pas encore dans ton lexique." : "Le lexique est vide : importe tes fichiers dans Configuration."}</td></tr>`;
   }
 
   function lexCell(w) {
@@ -1639,6 +1641,27 @@ Réponds en trois parties courtes :
 2. Traduction française naturelle, phrase par phrase.
 3. Les deux ou trois points de grammaire ou de vocabulaire les plus difficiles pour moi, avec un mot à mot.`, "Demande copiée ! Colle-la dans Claude.");
   }
+  function askClaudeVerify() {
+    const text = document.getElementById("reader-text").value.trim();
+    if (!text) { showToast("Écris ou colle d'abord une phrase thaïe."); return; }
+    if (!readerTokens.length) readerTokens = analyzeText(text);
+    const toks = readerTokens.filter(t => !t.plain);
+    const mot = toks.map(t => {
+      const e = t.entries && t.entries[0];
+      const g = e ? String(e.court || e.sens || "").split(/[;\n]/)[0].trim().slice(0, 40) : "";
+      return `${t.t} = ${g || "(pas dans mon lexique)"}`;
+    }).join(" · ");
+    copyText(`${getProfileText()}
+
+DEMANDE : vérifie cette phrase thaïe que j'ai écrite librement.
+Thaï : ${text.slice(0, 600)}
+Découpage et sens d'après mon lexique : ${mot.slice(0, 1200)}
+
+Réponds en trois parties courtes :
+1. Verdict : « correcte et naturelle », « correcte mais peu naturelle » ou « à corriger », avec la version corrigée si besoin et la raison en une ligne. Si tu hésites, dis-le : je demanderai à mon prof.
+2. Sens naturel en français.
+3. Une ou deux variantes courantes à l'oral.`, "Demande copiée ! Colle-la dans Claude.");
+  }
   function saveReaderDraft() { try { localStorage.setItem(READER_KEY, document.getElementById("reader-text").value); } catch (e) { /* ignore */ } }
   function clearReader() {
     document.getElementById("reader-text").value = ""; readerTokens = []; readerSel = -1; saveReaderDraft();
@@ -1743,7 +1766,7 @@ const ThaiTone = (() => {
         else if (nx === "ำ") push({ long: false, g: "ำ", live: true }, p + 1);
         else {
           if (nx === "อ") withFinal({ long: true, g: "อ" }, p + 1, true);
-          if (nx === "ว" && !vowelish(s[p + 1]) && !(mark && false)) withFinal({ long: true, g: "ัว (-ว-)" }, p + 1, true);
+          if (nx === "ว" && !vowelish(s[p + 1])) withFinal({ long: true, g: "ัว (-ว-)" }, p + 1, true);
           if (finalOK(s, p)) push({ long: false, g: "∅ (o)", inherent: true }, p + 1, s[p], 0);
           push({ long: false, g: "∅ (a)", inherent: true }, p, null, (SON.includes(s[p]) && LEADERS.includes(s[k - 1])) ? 0.3 : 1.5);
         }
@@ -2259,7 +2282,7 @@ const ThaiTone = (() => {
   }
   function toneForSavedPhrase(id) {
     const p = savedPhrases.find(x => x.id === id); if (!p || !p.tokens) return;
-    showTone(p.tokens.filter(w => w.cat !== "__SPACE__").map(w => ({ thai: w.thai, rom: w.rom })));
+    showTone(p.tokens.filter(w => w.cat !== "__SPACE__").slice(0, 60).map(w => ({ thai: w.thai, rom: w.rom })));
   }
   function toneForReader(i) {
     const tk = readerTokens[i];
