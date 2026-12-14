@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Générateur de Phrases Thaï</title>
+<title>Générateur de Phrases Thaï · v17</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -113,6 +113,32 @@
   .trow { padding:6px 4px; border-bottom:1px solid var(--border); cursor:pointer; } .spk { background:transparent; border:1px solid var(--border); color:var(--text); padding:3px 7px; font-size:12px; border-radius:6px; } .spk.on { background:var(--accent); color:#fff; }
   .tonebtn { background:transparent; border:1px solid var(--border); color:var(--accent); padding:3px 7px; font-size:12px; border-radius:6px; }
   #tone-test.on { background:var(--accent); color:#000; }
+  /* ===== v17 : Formes de la phrase ===== */
+  #forms-box { margin: 12px 0; border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; background: rgba(56,189,248,0.05); }
+  #forms-box > summary { cursor: pointer; font-weight: bold; color: var(--accent); padding: 4px 0; }
+  .fm-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+  .fm-lab { font-size: 12px; color: var(--muted); min-width: 72px; }
+  .fm-chip { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; font-weight: normal; font-size: 13px; }
+  .fm-chip.on { background: var(--accent); color: #000; font-weight: bold; border-color: var(--accent); }
+  .fm-chip.bad { opacity: .55; border-style: dashed; }
+  .fm-chip small { opacity: .75; margin-left: 3px; }
+  .fm-out { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+  .fm-out .fm-tokens { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .fm-out .token.gen { background: rgba(56,189,248,0.14); }
+  .fm-out .token .th { cursor: default; }
+  .fm-out .token .se { cursor: default; }
+  .fm-line { font-size: 16px; margin: 3px 0; }
+  .fm-notes { margin: 6px 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .fm-warn { margin-top: 6px; font-size: 13px; color: #fbbf24; }
+  .fm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .fm-actions button { padding: 6px 10px; font-size: 13px; }
+  .fm-all-row { display: block; width: 100%; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-weight: normal; }
+  .fm-all-row:hover, .fm-all-row.cur { border-color: var(--accent); }
+  .fm-all-row .l0 { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: .4px; }
+  .fm-all-row .l1 { font-size: 19px; }
+  .fm-all-row .l2 { font-size: 12px; color: var(--muted); }
+  .fm-quiz { margin-top: 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 8px; }
+  .fm-quiz .q-th { font-size: 24px; margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -161,6 +187,10 @@
       <button id="mode-detail" class="ghost" onclick="setSensMode('detail')" title="Sens principal, puis les autres sens entre parenthèses">Détaillé</button>
       <span style="font-size:12px;">Touche le sens sous un mot pour changer de nuance.</span>
     </div>
+    <details id="forms-box" open style="display:none;">
+      <summary>🔀 Formes de la phrase : temps, négation, question</summary>
+      <div id="forms-body"></div>
+    </details>
     <button style="margin-top:10px;" onclick="speakCurrent()" title="Écoute la phrase (réglages de voix dans Configuration)">🗣️ Écouter la phrase</button>
     <button class="secondary" style="margin-top:10px;" onclick="speakCurrent(true)" title="Lecture lente">🐢 Lent</button>
     <button style="margin-top:10px;" onclick="toneForPhrase()" title="Explication des tons, syllabe par syllabe">🔊 Pourquoi ces tons ? (phrase entière)</button>
@@ -2321,6 +2351,273 @@ const ThaiTone = (() => {
     renderLexicon(); updateThemeDropdowns(); toneReport();
     showToast(`${todo.length} entrées corrigées. Pense à exporter ton lexique.`);
   }
+
+  // ===== v17 : Formes de la phrase =====
+  // La phrase construite reste la « base ». Les interrupteurs (moment, temps, négation, question, modalité)
+  // recomposent une FORME : les petits mots (จะ, แล้ว, ไม่, ไหม…) se placent seuls au bon endroit.
+  // Les règles de position sont des propositions, non validées par le prof.
+  const FM_MOMENTS = [
+    { th: "เมื่อวาน", fr: "hier", k: "past" },
+    { th: "วันนี้", fr: "aujourd'hui", k: "any" },
+    { th: "ตอนนี้", fr: "maintenant", k: "now" },
+    { th: "คืนนี้", fr: "ce soir", k: "any" },
+    { th: "พรุ่งนี้", fr: "demain", k: "future" },
+    { th: "อาทิตย์หน้า", fr: "la semaine prochaine", k: "future" }
+  ];
+  const FM_ASPECTS = [
+    { id: "base", l: "Simple", m: "" },
+    { id: "futur", l: "Futur", m: "จะ" },
+    { id: "cours", l: "En cours", m: "กำลัง" },
+    { id: "passe", l: "Accompli", m: "แล้ว" },
+    { id: "exp", l: "Déjà vécu", m: "เคย" },
+    { id: "pasenc", l: "Pas encore", m: "ยังไม่" },
+    { id: "plus", l: "Ne… plus", m: "ไม่…แล้ว" }
+  ];
+  const FM_MODALS = [{ th: "อยาก", l: "vouloir" }, { th: "ต้อง", l: "devoir" }];
+  // Valeurs de secours si le mot n'est pas dans ton lexique (ton lexique a toujours la priorité).
+  const FM_DEF = {
+    "จะ": ["Marqueur", "jà", "(futur)"], "แล้ว": ["Marqueur", "lɛ́ɛo", "déjà (accompli)"],
+    "กำลัง": ["Marqueur", "gam-lang", "en train de"], "อยู่": ["Marqueur", "yùu", "(en cours)"],
+    "เคย": ["Marqueur", "kəəi", "avoir déjà fait"], "ยัง": ["Adverbe", "yang", "encore"],
+    "ไม่": ["Négation", "mâi", "ne… pas"], "ไม่ได้": ["Négation", "mâi dâai", "n'a pas (passé)"],
+    "ไหม": ["Particule finale", "mǎi", "(question oui/non)"], "หรือยัง": ["Particule finale", "rʉ̌ʉ yang", "déjà ? (question)"],
+    "อยาก": ["Marqueur", "yàak", "vouloir"], "ต้อง": ["Marqueur", "dtɔ̂ng", "devoir"],
+    "เมื่อวาน": ["Temps", "mʉ̂a-waan", "hier"], "วันนี้": ["Temps", "wan-níi", "aujourd'hui"],
+    "ตอนนี้": ["Temps", "dtɔɔn-níi", "maintenant"], "คืนนี้": ["Temps", "kʉʉn-níi", "ce soir"],
+    "พรุ่งนี้": ["Temps", "prûng-níi", "demain"], "อาทิตย์หน้า": ["Temps", "aa-tít nâa", "la semaine prochaine"]
+  };
+  const FM_NOTE = {
+    "จะ": "จะ = futur : juste avant le verbe.",
+    "กำลัง": "กำลัง … อยู่ = en train de : กำลัง avant le verbe, อยู่ en fin de proposition.",
+    "แล้ว": "แล้ว = accompli (« déjà ») : en fin de proposition, avant ครับ / ค่ะ.",
+    "หรือยัง": "หรือยัง = « déjà ? » : remplace แล้ว dans la question sur le passé.",
+    "เคย": "เคย = avoir déjà fait (expérience) : avant le verbe.",
+    "ไม่ได้": "ไม่ได้ = négation du passé : avant le verbe (pas de แล้ว).",
+    "ไม่": "ไม่ = négation : avant le verbe.",
+    "ยัง": "ยังไม่ = pas encore : ยัง + ไม่ (ได้) avant le verbe.",
+    "ไหม": "ไหม = question oui/non : en fin de phrase, avant ครับ / ค่ะ.",
+    "อยาก": "อยาก = vouloir : avant le verbe, après la négation.",
+    "ต้อง": "ต้อง = devoir : avant le verbe, après จะ ou la négation.",
+    "moment": "Le moment (hier, demain…) se place en tête de phrase."
+  };
+  const FM_NEUTRAL = { moment: "", aspect: "base", modal: "", neg: false, q: false };
+  let FM = { ...FM_NEUTRAL };
+  let FM_OUT = null, FM_ALL = false, FMQ = null;
+
+  function fmReason(s) {
+    const mo = FM_MOMENTS.find(m => m.th === s.moment), a = s.aspect;
+    if (mo) {
+      if (mo.k === "past" && a === "futur") return `${mo.th} (${mo.fr}) est au passé : on ne le combine pas avec จะ (futur).`;
+      if (mo.k === "future" && ["passe", "exp", "cours"].includes(a)) return `${mo.th} (${mo.fr}) est au futur : แล้ว, เคย et กำลัง parlent d'une action faite ou en cours.`;
+      if (mo.k === "now" && a === "futur") return `${mo.th} (${mo.fr}) : pas avec จะ.`;
+      if (a === "exp") return `เคย parle d'une expérience de vie (« déjà vécu »), pas d'un moment précis comme ${mo.th} (${mo.fr}).`;
+      if (mo.k === "past" && a === "plus") return `${mo.th} (${mo.fr}) est un jour précis : ไม่…แล้ว (« ne… plus ») exprime un changement d'habitude. Pour « hier, je n'ai pas… », utilise Accompli + négatif (ไม่ได้).`;
+    }
+    if (a === "cours" && s.neg) return "En cours + négation : tournure rare (ไม่ได้กำลัง…), à voir avec ton prof.";
+    if ((a === "pasenc" || a === "plus") && s.neg) return "La négation est déjà dans " + (a === "pasenc" ? "ยังไม่" : "ไม่ … แล้ว") + ".";
+    if ((a === "pasenc" || a === "plus") && s.q) return "Pas de question simple avec cette forme (pour « déjà ? » on utilise หรือยัง) : à voir avec ton prof.";
+    if (a === "passe" && s.neg && s.q) return "Question négative au passé : tournure particulière, à voir avec ton prof.";
+    if (s.modal) {
+      if (["cours", "passe", "exp"].includes(a)) return `${s.modal} ne se combine pas avec cette forme : essaie Simple, Futur (ต้อง), Pas encore ou Ne… plus.`;
+      if (s.modal === "อยาก" && a === "futur") return "อยาก exprime déjà un désir tourné vers l'avenir (อยากจะ existe : à voir avec ton prof).";
+    }
+    return "";
+  }
+
+  function fmTok(th) {
+    const d = FM_DEF[th] || ["Marqueur", "", th];
+    const n = normThai(th);
+    const okCats = ["Marqueur", "Négation", "Temps", "Particule", "Particule finale", "Adverbe", "Connecteur"];
+    const hit = lexicon.find(w => normThai(w.thai) === n && w.cat === d[0]) || lexicon.find(w => normThai(w.thai) === n && okCats.includes(w.cat));
+    if (hit) return { ...hit, sp: 0, generated: true };
+    return { id: "__fm_" + th, cat: d[0], thai: th, rom: d[1], sens: d[2], court: d[2], sp: 0, generated: true, dflt: true };
+  }
+
+  function fmSegment() {
+    let cut = -1;
+    currentPhrase.forEach((w, i) => { if (w.cat === "__SPACE__") cut = i; });
+    return { head: currentPhrase.slice(0, cut + 1), seg: currentPhrase.slice(cut + 1) };
+  }
+
+  function fmBuild(seg, s) {
+    const t = seg.slice(), notes = [], warn = [];
+    const has = th => t.some(w => normThai(w.thai) === normThai(th));
+    let vi = t.findIndex(w => /^Verbe/.test(w.cat) || w.cat === "Adjectif");
+    if (vi < 0) { vi = (t.length && t[0].cat === "Sujet") ? 1 : 0; warn.push("Je n'ai pas trouvé de verbe dans la phrase : les petits mots sont placés après le sujet."); }
+    let ins = vi;
+    while (ins > 0 && (t[ins - 1].cat === "Négation" || t[ins - 1].cat === "Marqueur")) ins--;
+    const a = s.aspect, pre = [], post = [];
+    const wantNeg = s.neg || a === "plus";
+    if (a === "futur") pre.push("จะ");
+    if (a === "cours") pre.push("กำลัง");
+    if (a === "pasenc") pre.push("ยัง");
+    if (a === "exp") { if (s.neg) pre.push("ไม่"); pre.push("เคย"); }
+    else if (a === "passe") { if (s.neg) pre.push("ไม่ได้"); }
+    else if (a === "pasenc") pre.push(s.modal ? "ไม่" : "ไม่ได้");
+    else if (wantNeg) pre.push("ไม่");
+    if (s.modal) pre.push(s.modal);
+    if (a === "cours") post.push("อยู่");
+    if (a === "passe" && !s.neg) post.push(s.q ? "หรือยัง" : "แล้ว");
+    if (a === "plus") post.push("แล้ว");
+    if (s.q && !(a === "passe" && !s.neg)) post.push("ไหม");
+    const addNote = th => {
+      const k = (th === "ไม่ได้" && a === "pasenc") ? "ยัง" : th;
+      const n = FM_NOTE[k]; if (n && !notes.includes(n)) notes.push(n);
+    };
+    const keep = [];
+    pre.forEach(th => {
+      if ((th === "ไม่" || th === "ไม่ได้") && t.some(w => w.cat === "Négation")) { warn.push("Ta phrase contient déjà une négation : je n'en ajoute pas."); return; }
+      if (has(th)) { warn.push(`${th} est déjà dans ta phrase.`); return; }
+      keep.push(th);
+    });
+    t.splice(ins, 0, ...keep.map(fmTok));
+    keep.forEach(addNote);
+    let tail = t.length;
+    while (tail > 0 && t[tail - 1].cat === "Particule finale" && !t[tail - 1].generated) tail--;
+    const keepPost = post.filter(th => { if (has(th)) { warn.push(`${th} est déjà dans ta phrase.`); return false; } return true; });
+    t.splice(tail, 0, ...keepPost.map(fmTok));
+    keepPost.forEach(addNote);
+    if (s.moment) {
+      const tok = fmTok(s.moment);
+      if (t[0] && t[0].cat === "Temps") t[0] = tok; else t.unshift(tok);
+      notes.push(FM_NOTE.moment);
+    }
+    return { tokens: t, notes, warn };
+  }
+
+  function fmLabel(s) {
+    const asp = FM_ASPECTS.find(x => x.id === s.aspect);
+    const mo = FM_MOMENTS.find(m => m.th === s.moment), md = FM_MODALS.find(m => m.th === s.modal);
+    return [asp ? asp.l : "", md ? md.l : "", s.neg ? "négatif" : "", s.q ? "question" : "", mo ? mo.fr : ""].filter(Boolean).join(" · ");
+  }
+  const fmThai = toks => toks.filter(w => w.cat !== "__SPACE__").map(w => w.thai).join("");
+  const fmRom = toks => toks.filter(w => w.cat !== "__SPACE__").map(w => w.rom).join(" ");
+
+  function fmSet(k, v) {
+    if (k !== "aspect" && FM[k] === v) v = (typeof v === "boolean") ? false : "";
+    const next = { ...FM, [k]: v };
+    const reason0 = fmReason(next), cleared = [];
+    let r = reason0;
+    for (const d of ["moment", "modal", "neg", "q"]) {
+      if (!r) break;
+      if (d === k) continue;
+      const neutral = (d === "neg" || d === "q") ? false : "";
+      if (next[d] !== neutral) { next[d] = neutral; cleared.push(d === "moment" ? "moment" : d === "modal" ? "modalité" : d === "neg" ? "négation" : "question"); }
+      r = fmReason(next);
+    }
+    if (r && k !== "aspect") { next.aspect = "base"; cleared.push("temps"); r = fmReason(next); }
+    FM = next;
+    if (reason0) showToast("⚠️ " + reason0 + (cleared.length ? " J'ai retiré : " + cleared.join(", ") + "." : ""));
+    fmRender();
+  }
+  function fmReset() { FM = { ...FM_NEUTRAL }; fmRender(); }
+
+  function fmAdopt() {
+    if (!FM_OUT) return;
+    currentPhrase = FM_OUT.map(w => ({ ...w }));
+    FM = { ...FM_NEUTRAL };
+    renderPhrase(); renderButtons(); checkVerifiedMatch();
+    showToast("Forme adoptée comme phrase : tu peux l'enregistrer.");
+  }
+  function fmSpeak(slow) { if (FM_OUT) speakThai(fmThai(FM_OUT), slow, partsFromTokens(FM_OUT.map(w => w.cat === "__SPACE__" ? null : w.thai))); }
+  function fmTone() { if (FM_OUT) showTone(FM_OUT.filter(w => w.cat !== "__SPACE__").map(w => ({ thai: w.thai, rom: w.rom }))); }
+  function fmCopy() { if (FM_OUT) navigator.clipboard.writeText(fmThai(FM_OUT)).then(() => showToast("Copié !")); }
+  function fmToggleAll() { FM_ALL = !FM_ALL; fmRender(); }
+  function fmPick(i) { const l = fmCombos(); if (l[i]) { FM = { ...l[i].s }; fmRender(); } }
+
+  // Toutes les combinaisons valides (temps × négation × question), avec le moment et la modalité courants.
+  function fmCombos(base) {
+    const { seg } = fmSegment(); const out = [];
+    if (!seg.length) return out;
+    const b = base || FM;
+    FM_ASPECTS.forEach(asp => [false, true].forEach(neg => [false, true].forEach(q => {
+      const s = { ...b, aspect: asp.id, neg, q };
+      if (fmReason(s)) return;
+      const r = fmBuild(seg, s);
+      out.push({ s, label: fmLabel(s), toks: r.tokens, notes: r.notes });
+    })));
+    return out;
+  }
+
+  function fmTokenHtml(w) {
+    const color = grammarConfig.CAT_COLORS[w.cat] || "#64748b";
+    return `<div class="token${w.generated ? " gen" : ""}" style="border-color:${color}"><span class="role" style="color:${color}">${w.generated ? "ajouté · " : ""}${esc(w.cat)}</span><span class="th" style="color:${color}">${esc(w.thai)}</span><span class="ro">${esc(w.rom)}${w.dflt ? " *" : ""}</span><span class="se">${esc(senseText(w))}</span></div>`;
+  }
+
+  function fmChip(label, on, bad, onclick, title) {
+    return `<button class="fm-chip${on ? " on" : ""}${bad ? " bad" : ""}" onclick="${onclick}" title="${esc(title || "")}">${label}</button>`;
+  }
+
+  function fmQuizStart() {
+    const pool = fmCombos({ ...FM_NEUTRAL });
+    if (pool.length < 4) { showToast("Construis d'abord une phrase avec un verbe."); return; }
+    const right = pool[Math.floor(Math.random() * pool.length)];
+    const others = pool.filter(p => p !== right).sort(() => Math.random() - 0.5).slice(0, 3);
+    const opts = others.concat([right]).sort(() => Math.random() - 0.5);
+    FMQ = { right, opts, answered: null };
+    FM_ALL = false; fmRender();
+  }
+  function fmQuizAnswer(i) { if (FMQ && FMQ.answered === null) { FMQ.answered = i; fmRender(); } }
+  function fmQuizStop() { FMQ = null; fmRender(); }
+
+  function fmQuizHtml() {
+    if (!FMQ) return "";
+    const q = FMQ, done = q.answered !== null, th = fmThai(q.right.toks);
+    let h = `<div class="fm-quiz"><b>🎯 Quelle forme est-ce ?</b><div class="q-th">${esc(th)}</div>`;
+    h += `<div class="fm-actions" style="margin:0 0 6px;"><button class="secondary" onclick="speakThai('${th}')">🗣️</button></div>`;
+    h += q.opts.map((o, i) => {
+      const ok = o === q.right, picked = q.answered === i;
+      const st = done ? (ok ? "border-color:#10b981;" : picked ? "border-color:#ef4444;" : "") : "";
+      return `<button class="fm-all-row" style="${st}" ${done ? "disabled" : ""} onclick="fmQuizAnswer(${i})">${done && ok ? "✅ " : done && picked ? "❌ " : ""}${esc(o.label)}</button>`;
+    }).join("");
+    if (done) {
+      h += `<div class="fm-line">${q.opts[q.answered] === q.right ? "Bravo !" : "C'était : <b>" + esc(q.right.label) + "</b>"}</div>`;
+      h += `<div class="fm-line" style="color:var(--muted)">${esc(fmRom(q.right.toks))}</div><div class="fm-line">${esc(phraseSensFromTokens(q.right.toks))}</div>`;
+      h += `<ul class="fm-notes">${q.right.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
+      h += `<div class="fm-actions"><button onclick="fmQuizStart()">Suivante ▶</button><button class="secondary" onclick="fmQuizStop()">Arrêter</button></div>`;
+    } else h += `<div class="fm-actions"><button class="secondary" onclick="fmQuizStop()">Arrêter</button></div>`;
+    return h + "</div>";
+  }
+
+  function fmRender() {
+    const wrap = document.getElementById("forms-box"), body = document.getElementById("forms-body");
+    if (!wrap || !body) return;
+    const real = currentPhrase.filter(w => w.cat !== "__SPACE__");
+    wrap.style.display = real.length ? "block" : "none";
+    if (!real.length) { FM_OUT = null; return; }
+    const { head, seg } = fmSegment();
+    if (!seg.length) { body.innerHTML = '<p style="color:var(--muted)">Ajoute un mot après la coupure pour voir ses formes.</p>'; FM_OUT = null; return; }
+    const out = fmBuild(seg, FM);
+    FM_OUT = head.concat(out.tokens);
+    let h = "";
+    h += `<div class="fm-row"><span class="fm-lab">Moment</span>${fmChip("—", !FM.moment, false, "fmSet('moment','')")}${FM_MOMENTS.map(m => { const r = fmReason({ ...FM, moment: m.th }); return fmChip(`${m.th}<small>${m.fr}</small>`, FM.moment === m.th, !!r, `fmSet('moment','${m.th}')`, r); }).join("")}</div>`;
+    h += `<div class="fm-row"><span class="fm-lab">Temps</span>${FM_ASPECTS.map(x => { const r = fmReason({ ...FM, aspect: x.id }); return fmChip(`${x.l}${x.m ? `<small>${x.m}</small>` : ""}`, FM.aspect === x.id, !!r, `fmSet('aspect','${x.id}')`, r); }).join("")}</div>`;
+    h += `<div class="fm-row"><span class="fm-lab">Modalité</span>${fmChip("—", !FM.modal, false, "fmSet('modal','')")}${FM_MODALS.map(m => { const r = fmReason({ ...FM, modal: m.th }); return fmChip(`${m.l}<small>${m.th}</small>`, FM.modal === m.th, !!r, `fmSet('modal','${m.th}')`, r); }).join("")}</div>`;
+    h += `<div class="fm-row"><span class="fm-lab">Forme</span>${fmChip("Négatif<small>ไม่</small>", FM.neg, !!fmReason({ ...FM, neg: !FM.neg }) && !FM.neg, "fmSet('neg'," + (!FM.neg) + ")", fmReason({ ...FM, neg: true }))}${fmChip("Question<small>ไหม</small>", FM.q, !!fmReason({ ...FM, q: !FM.q }) && !FM.q, "fmSet('q'," + (!FM.q) + ")", fmReason({ ...FM, q: true }))}<button class="ghost" style="padding:5px 10px;font-size:13px;" onclick="fmReset()">↺ Base</button></div>`;
+    const changed = FM.moment || FM.aspect !== "base" || FM.modal || FM.neg || FM.q;
+    h += `<div class="fm-out"><div class="tmuted" style="margin-bottom:6px;">${changed ? esc(fmLabel(FM)) : "Phrase de base (aucun interrupteur)"}</div>`;
+    h += `<div class="fm-tokens">${out.tokens.map(fmTokenHtml).join("")}</div>`;
+    h += `<div class="fm-line" style="color:var(--accent)">${esc(fmThai(out.tokens))}</div><div class="fm-line" style="color:var(--muted)">${esc(fmRom(out.tokens))}</div><div class="fm-line">${esc(phraseSensFromTokens(out.tokens))}</div>`;
+    if (out.notes.length) h += `<ul class="fm-notes">${out.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
+    if (out.warn.length) h += out.warn.map(w => `<div class="fm-warn">⚠️ ${esc(w)}</div>`).join("");
+    if (out.tokens.some(w => w.dflt)) h += `<div class="tmuted" style="margin-top:6px;">* romanisation de secours : ce mot n'est pas dans ton lexique (ajoute-le pour utiliser la tienne).</div>`;
+    h += `<div class="tmuted" style="margin-top:6px;">Règles de position proposées, non validées par ton prof.</div>`;
+    h += `<div class="fm-actions"><button class="secondary" onclick="fmSpeak()">🗣️ Écouter</button><button class="secondary" onclick="fmSpeak(true)">🐢 Lent</button><button class="secondary" onclick="fmTone()">🔊 Tons</button><button class="secondary" onclick="fmCopy()">📋 Copier</button><button onclick="fmAdopt()" ${changed ? "" : "disabled"}>✔ Utiliser cette forme comme phrase</button></div></div>`;
+    h += `<div class="fm-actions" style="margin-top:10px;"><button class="ghost" onclick="fmToggleAll()">${FM_ALL ? "Masquer" : "📋 Voir toutes les formes"}</button><button class="ghost" onclick="fmQuizStart()">🎯 Me tester</button></div>`;
+    if (FM_ALL) {
+      const list = fmCombos();
+      h += `<div style="margin-top:8px;">` + list.map((x, i) => {
+        const cur = x.s.aspect === FM.aspect && x.s.neg === FM.neg && x.s.q === FM.q;
+        return `<button class="fm-all-row${cur ? " cur" : ""}" onclick="fmPick(${i})"><div class="l0">${esc(x.label)}</div><div class="l1">${esc(fmThai(x.toks))}</div><div class="l2">${esc(fmRom(x.toks))} — ${esc(phraseSensFromTokens(x.toks))}</div></button>`;
+      }).join("") + `</div>`;
+    }
+    h += fmQuizHtml();
+    body.innerHTML = h;
+  }
+
+  // Rafraîchit le panneau à chaque changement de la phrase, sans toucher aux autres fonctions.
+  const _renderPhraseV16 = renderPhrase;
+  renderPhrase = function () { _renderPhraseV16(); try { fmRender(); } catch (e) { console.error("fmRender", e); } };
 
   window.onload = async () => {
     await loadLexiconFromDB();
