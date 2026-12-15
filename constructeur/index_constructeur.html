@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Générateur de Phrases Thaï · v18</title>
+<title>Générateur de Phrases Thaï · v19</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -2597,24 +2597,107 @@ const ThaiTone = (() => {
   function frFirst(w) {
     return String((w && (w.court || w.sens)) || "").split(/[;\/\n]|, /)[0].replace(/\s*\(.*$/, "").trim();
   }
-  function frApprox(tokens) {
+  // --- v19 : verbes d'action (table de verbes courants, noms de lieux et d'aliments) ---
+  const FR_TIME = { "เมื่อวาน": "past", "เมื่อคืน": "past", "เมื่อวานนี้": "past", "พรุ่งนี้": "future", "อาทิตย์หน้า": "future", "สัปดาห์หน้า": "future", "เดือนหน้า": "future", "ปีหน้า": "future", "ตอนนี้": "now" };
+  const FR_NOUNS = {
+    "ตลาด": { fr: "marché", g: "m" }, "บ้าน": { fr: "maison", g: "f" }, "โรงเรียน": { fr: "école", g: "f", v: 1 },
+    "โรงพยาบาล": { fr: "hôpital", g: "m", v: 1 }, "ร้านอาหาร": { fr: "restaurant", g: "m" }, "สนามบิน": { fr: "aéroport", g: "m", v: 1 },
+    "โรงแรม": { fr: "hôtel", g: "m", v: 1 }, "ธนาคาร": { fr: "banque", g: "f" }, "ร้าน": { fr: "magasin", g: "m" }, "วัด": { fr: "temple", g: "m" },
+    "ทะเล": { fr: "mer", g: "f" }, "สวน": { fr: "jardin", g: "m" }, "เมือง": { fr: "ville", g: "f" }, "ห้อง": { fr: "chambre", g: "f" },
+    "ออฟฟิศ": { fr: "bureau", g: "m" }, "กรุงเทพ": { fr: "Bangkok", noArt: 1 }, "เชียงใหม่": { fr: "Chiang Mai", noArt: 1 },
+    "ข้าว": { fr: "riz", g: "m", mass: 1 }, "น้ำ": { fr: "eau", g: "f", mass: 1, v: 1 }, "กาแฟ": { fr: "café", g: "m", mass: 1 },
+    "ปลา": { fr: "poisson", g: "m", mass: 1 }, "เนื้อ": { fr: "viande", g: "f", mass: 1 }, "ไก่": { fr: "poulet", g: "m", mass: 1 },
+    "หมู": { fr: "porc", g: "m", mass: 1 }, "นม": { fr: "lait", g: "m", mass: 1 }, "เบียร์": { fr: "bière", g: "f", mass: 1 },
+    "ผัก": { fr: "légumes", pl: 1 }, "ผลไม้": { fr: "fruits", pl: 1 }, "ไข่": { fr: "œufs", pl: 1 }, "ก๋วยเตี๋ยว": { fr: "nouilles", pl: 1 },
+    "หนังสือ": { fr: "livre", g: "m" }, "รถ": { fr: "voiture", g: "f" }, "โทรศัพท์": { fr: "téléphone", g: "m" },
+    "ภาษาไทย": { fr: "thaï", lang: 1 }
+  };
+  const FR_PREP = { aller: "à", arriver: "à", rentrer: "à", venir: "à", entrer: "dans" };
+  const FR_EAT = ["manger", "boire", "cuisiner", "goûter"];
+  const FR_IRR = (pr1, prN, fu1, fuN, pp, aux) => ({ pr: { je: pr1, nous: prN }, fu: { je: fu1, nous: fuN }, pp, aux: aux || "avoir" });
+  const FR_VERBS = {
+    aller: FR_IRR("vais", "allons", "irai", "irons", "allé", "être"), venir: FR_IRR("viens", "venons", "viendrai", "viendrons", "venu", "être"),
+    partir: FR_IRR("pars", "partons", "partirai", "partirons", "parti", "être"), sortir: FR_IRR("sors", "sortons", "sortirai", "sortirons", "sorti", "être"),
+    descendre: FR_IRR("descends", "descendons", "descendrai", "descendrons", "descendu", "être"),
+    arriver: { reg: 1, aux: "être" }, rentrer: { reg: 1, aux: "être" }, entrer: { reg: 1, aux: "être" }, rester: { reg: 1, aux: "être" }, monter: { reg: 1, aux: "être" },
+    faire: FR_IRR("fais", "faisons", "ferai", "ferons", "fait"), voir: FR_IRR("vois", "voyons", "verrai", "verrons", "vu"),
+    prendre: FR_IRR("prends", "prenons", "prendrai", "prendrons", "pris"), boire: FR_IRR("bois", "buvons", "boirai", "boirons", "bu"),
+    dormir: FR_IRR("dors", "dormons", "dormirai", "dormirons", "dormi"), lire: FR_IRR("lis", "lisons", "lirai", "lirons", "lu"),
+    écrire: FR_IRR("écris", "écrivons", "écrirai", "écrirons", "écrit"), attendre: FR_IRR("attends", "attendons", "attendrai", "attendrons", "attendu"),
+    comprendre: FR_IRR("comprends", "comprenons", "comprendrai", "comprendrons", "compris"), apprendre: FR_IRR("apprends", "apprenons", "apprendrai", "apprendrons", "appris"),
+    savoir: FR_IRR("sais", "savons", "saurai", "saurons", "su"), pouvoir: FR_IRR("peux", "pouvons", "pourrai", "pourrons", "pu"),
+    connaître: FR_IRR("connais", "connaissons", "connaîtrai", "connaîtrons", "connu"), dire: FR_IRR("dis", "disons", "dirai", "dirons", "dit"),
+    mettre: FR_IRR("mets", "mettons", "mettrai", "mettrons", "mis"), ouvrir: FR_IRR("ouvre", "ouvrons", "ouvrirai", "ouvrirons", "ouvert"),
+    finir: FR_IRR("finis", "finissons", "finirai", "finirons", "fini"), choisir: FR_IRR("choisis", "choisissons", "choisirai", "choisirons", "choisi"),
+    répondre: FR_IRR("réponds", "répondons", "répondrai", "répondrons", "répondu"), vendre: FR_IRR("vends", "vendons", "vendrai", "vendrons", "vendu"),
+    perdre: FR_IRR("perds", "perdons", "perdrai", "perdrons", "perdu"), courir: FR_IRR("cours", "courons", "courrai", "courrons", "couru"),
+    conduire: FR_IRR("conduis", "conduisons", "conduirai", "conduirons", "conduit"), croire: FR_IRR("crois", "croyons", "croirai", "croirons", "cru"),
+    vivre: FR_IRR("vis", "vivons", "vivrai", "vivrons", "vécu"),
+    acheter: FR_IRR("achète", "achetons", "achèterai", "achèterons", "acheté"), appeler: FR_IRR("appelle", "appelons", "appellerai", "appellerons", "appelé"),
+    payer: FR_IRR("paie", "payons", "paierai", "paierons", "payé"), envoyer: FR_IRR("envoie", "envoyons", "enverrai", "enverrons", "envoyé"),
+    préférer: FR_IRR("préfère", "préférons", "préférerai", "préférerons", "préféré"), espérer: FR_IRR("espère", "espérons", "espérerai", "espérerons", "espéré")
+  };
+  function frVerb(inf) {
+    let v = FR_VERBS[inf];
+    if (v && !v.reg) return v;
+    if (!/er$/.test(inf)) return null;
+    if (!v && /(?:[eé][^aeiouyéèêàùôîâh]er|yer|eler|eter)$/.test(inf)) return null;   // verbes en -er à particularités : pas dans la table, donc refusés
+    const stem = inf.slice(0, -2);
+    const nous = stem.endsWith("g") ? stem + "eons" : stem.endsWith("c") ? stem.slice(0, -1) + "çons" : stem + "ons";
+    return { pr: { je: stem + "e", nous }, fu: { je: inf + "ai", nous: inf + "ons" }, pp: stem + "é", aux: v ? v.aux : "avoir" };
+  }
+  function frComp(inf, noun) {
+    if (!noun) return "";
+    const th = normThai(noun.thai), e = FR_NOUNS[th];
+    const prep = FR_PREP[inf];
+    if (!e) {
+      const g = frFirst(noun);
+      return g ? (prep ? prep + " " : "") + "[" + g + "]" : null;
+    }
+    if (e.noArt) return (prep === "dans" ? "dans " : prep ? "à " : "") + e.fr;
+    if (e.lang) return (inf === "parler" ? "" : "le ") + e.fr;
+    const vow = !!e.v;
+    if (prep) {
+      if (e.pl) return prep + " les " + e.fr;
+      const art = vow ? "l'" : (e.g === "f" ? "la " : "le ");
+      if (prep === "à") return vow ? "à l'" + e.fr : (e.g === "f" ? "à la " + e.fr : "au " + e.fr);
+      return "dans " + art + e.fr;
+    }
+    if (e.pl) return "des " + e.fr;
+    if (e.mass) return vow ? "de l'" + e.fr : (e.g === "f" ? "de la " : "du ") + e.fr;
+    if (FR_EAT.includes(inf)) return (e.g === "f" ? "une " : "un ") + e.fr;
+    return (e.g === "f" ? "une " : "un ") + e.fr;
+  }
+
+  function frParse(tokens) {
     const t = tokens.filter(w => w.cat !== "__SPACE__");
-    let subj = null, core = null, adv = "";
-    const marks = new Set(), temps = [];
+    const c = { subj: null, subjTh: "", core: null, comp: null, adv: "", marks: new Set(), temps: [] };
     for (const w of t) {
       const th = normThai(w.thai);
-      if (!subj && w.cat === "Sujet" && FR_SUBJ[th]) { subj = FR_SUBJ[th]; continue; }
-      if (!core && (/^Verbe/.test(w.cat) || w.cat === "Adjectif")) { core = w; continue; }
-      if (FR_MARKS.includes(th)) { marks.add(th); continue; }
-      if (w.cat === "Temps") { const f = frFirst(w); if (!f) return null; temps.push(f); continue; }
+      if (!c.subj && w.cat === "Sujet" && FR_SUBJ[th]) { c.subj = FR_SUBJ[th]; c.subjTh = th; continue; }
+      if (!c.core && (/^Verbe/.test(w.cat) || w.cat === "Adjectif")) { c.core = w; continue; }
+      if (FR_MARKS.includes(th)) { c.marks.add(th); continue; }
+      if (w.cat === "Temps") { const f = frFirst(w); if (!f) return null; c.temps.push({ th, fr: f, k: FR_TIME[th] || "any" }); continue; }
       if (FR_ENDING.includes(th)) continue;
-      if (th === "มาก") { adv = "très"; continue; }
+      if (th === "มาก") { c.adv = "très"; continue; }
+      if (c.core && !c.comp && w.cat === "Nom") { c.comp = w; continue; }
       return null;
     }
-    if (!subj || !core) return null;
-    const m = frFirst(core).match(/^(être|avoir)\s+(.+)$/i);
-    if (!m) return null;
-    const aux = m[1].toLowerCase(), pred = (adv ? adv + " " : "") + m[2];
+    return c.core ? c : null;
+  }
+
+  function frApprox(tokens) {
+    const c = frParse(tokens);
+    if (!c) return null;
+    const m = frFirst(c.core).match(/^(être|avoir)\s+(.+)$/i);
+    return m ? frState(c, m[1].toLowerCase(), m[2]) : frAction(c);
+  }
+
+  // Verbes d'état : sujet + « être / avoir … » (adjectifs thaïs compris).
+  function frState(c, aux, base) {
+    const subj = c.subj, marks = c.marks, adv = c.adv, temps = c.temps.map(x => x.fr);
+    if (!subj || c.comp) return null;
+    const pred = (adv ? adv + " " : "") + base;
     if (aux === "avoir" && adv) return null;
     if (["กำลัง", "อยู่", "หรือยัง"].some(k => marks.has(k))) return null;
     if (marks.has("ไม่ได้")) { if (marks.has("ยัง")) marks.add("ไม่"); else return null; }
@@ -2625,8 +2708,7 @@ const ThaiTone = (() => {
     if (wish && must) return null;
     if (must && neg) return null;
     const plus = alr && neg;
-    const kinds = [fut, exp, pasenc, plus, modal].filter(Boolean).length;
-    if (kinds > 1) return null;
+    if ([fut, exp, pasenc, plus, modal].filter(Boolean).length > 1) return null;
     const T = (aux === "être" ? FR_BE : FR_HAVE)[subj], pp = aux === "être" ? "été" : "eu";
     const vow = /^[aeiouéèêh]/i;
     const conj = (verb, negWord) => {
@@ -2642,10 +2724,71 @@ const ThaiTone = (() => {
     else if (plus) { verbPart = conj(T.pr, "plus"); rest = pred; }
     else { verbPart = conj(fut ? T.fu : T.pr, neg ? "pas" : null); rest = pred; }
     const joined = (subj === "je" && vow.test(verbPart)) ? "j'" + verbPart : subj + " " + verbPart;
-    let out = (q ? "est-ce que " : "") + joined + " " + rest + (temps.length ? " " + temps.join(" ") : "") + (q ? " ?" : "");
-    if (q && subj === "je" && vow.test(verbPart)) out = out.replace("est-ce que j'", "est-ce que j'");
-    return out;
+    return (q ? "est-ce que " : "") + joined + " " + rest + (temps.length ? " " + temps.join(" ") : "") + (q ? " ?" : "");
   }
+
+  // Verbes d'action : un ou plusieurs sens possibles quand le thaï ne dit pas le temps.
+  function frAction(c) {
+    const inf = frFirst(c.core).toLowerCase(), marks = c.marks;
+    if (!/^[a-zéèêàùôîâçœ]+$/.test(inf) || c.adv) return null;
+    const V = frVerb(inf);
+    if (!V) return null;
+    const comp = frComp(inf, c.comp);
+    if (comp === null) return null;
+    if (["ไม่ได้"].some(k => marks.has(k)) && marks.has("ยัง")) marks.add("ไม่");
+    const nd = marks.has("ไม่ได้") && !marks.has("ยัง");
+    const neg = marks.has("ไม่") , q = marks.has("ไหม"), qalr = marks.has("หรือยัง"), fut = marks.has("จะ"), exp = marks.has("เคย");
+    const pasenc = marks.has("ยัง"), alr = marks.has("แล้ว"), prog = marks.has("กำลัง") || marks.has("อยู่");
+    const wish = marks.has("อยาก"), must = marks.has("ต้อง"), modal = wish || must;
+    const tk = c.temps.reduce((k, x) => (x.k !== "any" ? x.k : k), "any");
+    if ([fut, exp, pasenc, alr, prog, modal, nd, qalr].filter(Boolean).length > 1) return null;
+    if (wish && must) return null;
+    if (must && neg) return null;
+    let ts;
+    if (modal) { if (tk === "past") return null; ts = [{ k: "modal" }]; }
+    else if (prog) { if (neg || q || tk === "future") return null; ts = [{ k: "prog" }]; }
+    else if (exp) ts = [{ k: "pc", adv: neg ? "jamais" : "déjà", neg: false, jamais: neg }];
+    else if (pasenc) { if (!(neg || nd)) return null; ts = [{ k: "pc", neg: true, nw: "pas encore" }]; }
+    else if (qalr) ts = [{ k: "pc", adv: "déjà" }];
+    else if (alr && neg) ts = [{ k: "pr", neg: true, nw: "plus" }];
+    else if (alr) { if (tk === "future") return null; ts = [{ k: "pc" }]; }
+    else if (nd) { if (tk === "future") return null; ts = [{ k: "pc", neg: true, nw: "pas" }]; }
+    else if (fut) { if (tk === "past") return null; ts = tk === "future" ? [{ k: "fs" }, { k: "fp" }] : [{ k: "fp" }, { k: "fs" }]; }
+    else if (tk === "past") { if (neg) return null; ts = [{ k: "pc" }]; }
+    else if (tk === "future") ts = [{ k: "fs" }, { k: "fp" }];
+    else if (tk === "now") ts = [{ k: "pr" }];
+    else ts = neg ? [{ k: "pr" }, { k: "fs" }] : [{ k: "pr" }, { k: "pc" }, { k: "fs" }];
+    ts.forEach(x => { if (x.neg === undefined && !x.jamais) x.neg = neg; if (x.nw === undefined) x.nw = "pas"; });
+    const temps = c.temps.map(x => x.fr), tail = (comp ? " " + comp : "") + (temps.length ? " " + temps.join(" ") : "");
+    const names = { pr: "présent", pc: "passé", fs: "futur", fp: "futur proche", prog: "en cours", modal: "vouloir/devoir" };
+    // Sujet omis : le thaï n'a pas à le dire, le français si : on ne choisit pas à la place du locuteur.
+    if (!c.subj) {
+      const pre = (c.marks.has("ไม่") || nd ? "ne pas " : "");
+      return "(sujet omis : je / tu / il…) " + pre + inf + tail + " — " + [...new Set(ts.map(x => names[x.k]))].join(" / ") + (q ? " (question)" : "");
+    }
+    const S = c.subj, vow = /^[aeiouéèêh]/i;
+    const be = FR_BE[S], have = FR_HAVE[S];
+    const conj = (verb, nw) => {
+      if (!nw) return verb;
+      return (vow.test(verb) ? "n'" : "ne ") + verb + " " + nw;
+    };
+    const agr = V.aux === "être" ? (c.subjTh === "ผม" ? "" : "(e)") + (S === "nous" ? "s" : "") : "";
+    const pp = V.pp + agr;
+    const readings = ts.map(x => {
+      let core;
+      const nw = x.jamais ? "jamais" : (x.neg ? x.nw : null);
+      if (x.k === "pr") core = conj(V.pr[S], nw) + tail;
+      else if (x.k === "fs") core = conj(V.fu[S], nw) + tail;
+      else if (x.k === "fp") core = conj(FR_VERBS.aller.pr[S], nw) + " " + inf + tail;
+      else if (x.k === "prog") core = conj(be.pr, null) + (vow.test(inf) ? " en train d'" : " en train de ") + inf + tail;
+      else if (x.k === "modal") core = conj(wish ? (S === "je" ? "veux" : "voulons") : (S === "je" ? "dois" : "devons"), neg ? "pas" : null) + " " + inf + tail;
+      else { const au = V.aux === "être" ? be.pr : have.pr; core = (nw ? conj(au, nw) : au + (x.adv ? " " + x.adv : "")) + " " + pp + tail; }
+      const withS = (S === "je" && vow.test(core)) ? "j'" + core : S + " " + core;
+      return (q || qalr ? "est-ce que " + withS + " ?" : withS);
+    });
+    return readings.join(" · ") + (readings.length > 1 ? "  (selon le contexte)" : "");
+  }
+
   // Combinaison correcte mais rare : se demander à soi-même si l'on est (ou sera) dans tel état.
   function fmRare(tokens) {
     const t = tokens.filter(w => w.cat !== "__SPACE__");
