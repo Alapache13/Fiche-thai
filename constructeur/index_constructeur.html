@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Générateur de Phrases Thaï · v19</title>
+<title>Générateur de Phrases Thaï · v20</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -418,6 +418,25 @@
   try { localStorage.removeItem(LEX_KEY); } catch (e) { /* ignore */ }
   let savedPhrases = JSON.parse(localStorage.getItem(PHRASES_KEY)) || [];
   let grammarConfig = JSON.parse(localStorage.getItem(GRAMMAR_KEY)) || DEFAULT_GRAMMAR;
+
+  // ===== v20 : ajouts à l'ordre de la phrase (d'après « Syntaxe 4 » de Pao, 19/03/25) =====
+  // On AJOUTE seulement (jamais de retrait), y compris à une configuration déjà sauvegardée ou importée.
+  const GRAMMAR_ADDONS = {
+    "__START__": ["Connecteur", "Négation"],     // « en fait, … » ; impératif négatif « อย่า + verbe »
+    "Verbe (Transitif)": ["Temps"],              // verbe + moment : ผมไปพรุ่งนี้
+    "Verbe (Intransitif)": ["Temps"],
+    "Adverbe": ["Temps"],                        // adverbe + moment
+    "Adjectif": ["Classificateur", "Démonstratif"] // nom + adjectif + classificateur + « ce » (Syntaxe adjectif)
+  };
+  function applyGrammarAddons(cfg) {
+    if (!cfg || !cfg.GRAMMAR_RULES) return cfg;
+    Object.keys(GRAMMAR_ADDONS).forEach(k => {
+      if (!Array.isArray(cfg.GRAMMAR_RULES[k])) cfg.GRAMMAR_RULES[k] = [];
+      GRAMMAR_ADDONS[k].forEach(c => { if (cfg.GRAMMAR_RULES[k].indexOf(c) === -1) cfg.GRAMMAR_RULES[k].push(c); });
+    });
+    return cfg;
+  }
+  applyGrammarAddons(grammarConfig);
   let currentPhrase = [];
 
 
@@ -1403,6 +1422,7 @@ Réponds UNIQUEMENT avec un tableau JSON dans un bloc de code (rien après), un 
     if (data.CAT_COLORS) grammarConfig.CAT_COLORS = data.CAT_COLORS;
     if (data.GRAMMAR_RULES) grammarConfig.GRAMMAR_RULES = data.GRAMMAR_RULES;
     grammarConfig.generatedAt = incomingTime;
+    applyGrammarAddons(grammarConfig);
     return true;
   }
 
