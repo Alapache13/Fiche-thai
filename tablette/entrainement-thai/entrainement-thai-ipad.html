@@ -1011,6 +1011,7 @@
     }
 
     const PHYSICAL_KEY_MAP = buildPhysicalKeyMap();
+    const IPAD_MODE = true;
 
     function isThaiTypableElement(el) {
         if (!el) return false;
@@ -1018,6 +1019,10 @@
     }
 
     document.addEventListener('keydown', (e) => {
+        // Version iPad : on laisse le clavier thaï de l'iPad et l'écriture au stylet
+        // écrire eux-mêmes. Cette conversion de touches physiques (pour un clavier
+        // de PC) insérait des lettres parasites au début du texte.
+        if (IPAD_MODE) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return; // laisse passer les raccourcis (copier/coller, etc.)
         if (!isThaiTypableElement(e.target)) return;
         const mapping = PHYSICAL_KEY_MAP[e.code];
