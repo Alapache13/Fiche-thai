@@ -76,6 +76,9 @@
             gap: 10px;
         }
 
+        .detail-btn { font-size: 0.75rem; padding: 2px 8px; margin-left: 6px; background-color: var(--border-color); color: var(--text-color); border: none; border-radius: 4px; cursor: pointer; vertical-align: middle; }
+        .clue-detail { margin-top: 6px; padding: 6px 10px; font-size: 0.88rem; font-weight: 400; color: var(--text-muted); background: rgba(127,127,127,0.12); border-radius: 6px; }
+
         .definition {
             font-size: 1rem;
             color: var(--text-color);
@@ -2009,6 +2012,49 @@
         return item.thai;
     }
 
+
+    // ---- Indice court + "Détails" ----
+    // L'indice affiché est raccourci (première partie du sens, sans mot thaï,
+    // qui pourraient donner la réponse). Le sens complet reste accessible
+    // avec le bouton "Détails".
+    function shortenClue(raw) {
+        let s = String(raw == null ? '' : raw).trim();
+        if (!s || s === 'Définition absente') return s;
+        s = s.replace(/^\s*\d+\)\s*[^:]{0,40}:\s*/, '');
+        s = s.replace(/\([^)]*[\u0E00-\u0E7F][^)]*\)/g, ' ');
+        const m = s.match(/[^.]\.(\s|$)/);
+        if (m) s = s.slice(0, m.index + 1);
+        s = s.replace(/\s+(?:Ex\.|Exemple)\s*:.*$/i, '');
+        s = s.replace(/\s+[(:;—–]\s?.*$/, '');
+        s = s.replace(/[\u0E00-\u0E7F][\u0E00-\u0E7F\s\u2026]*/g, ' ').replace(/\s+/g, ' ').replace(/[\s,;:\/-]+$/, '').trim();
+        if (!s) return '(voir détails)';
+        if (s.length > 50) {
+            const cut = s.slice(0, 50);
+            const sp = cut.lastIndexOf(' ');
+            s = (sp > 20 ? cut.slice(0, sp) : cut) + '\u2026';
+        }
+        return s;
+    }
+
+    function buildDetail(item, note) {
+        const parts = [];
+        if (typeof item.sens === 'string' && item.sens.trim()) parts.push(item.sens.trim());
+        let n = String(note || '');
+        n = n.replace(/Source\s*:[^.]*(?:\.\s|\.$|$)/g, ' ')
+             .replace(/Proposé, non validé par le prof\.?/g, ' ')
+             .replace(/Romanisation[^.]*\./g, ' ')
+             .replace(/\s+/g, ' ').trim();
+        if (n) parts.push(n);
+        if (typeof item.ex === 'string' && item.ex.trim()) parts.push('Ex. : ' + item.ex.trim());
+        return parts.join(' — ');
+    }
+
+    function detailTextFor(item) {
+        const short = shortenClue(item.clue);
+        const full = (item.detail && item.detail.trim()) ? item.detail.trim() : String(item.clue || '');
+        return (full && full !== short && full !== 'Définition absente') ? full : '';
+    }
+
     // Fusionne les entrées qui partagent le même mot thaï (venant de
     // plusieurs fichiers/leçons), en combinant leurs définitions distinctes.
     function deduplicateLexicon(data) {
@@ -2018,13 +2064,14 @@
             if (!map.has(key)) {
                 map.set(key, { thai: item.thai, clue: item.clue, id: item.id, rom: item.rom || "",
                                themes: (item.themes || []).slice(), sources: (item.sources || []).slice(), cat: item.cat || "",
-                               sensLong: item.sensLong || "", noteLex: item.noteLex || "" });
+                               sensLong: item.sensLong || "", noteLex: item.noteLex || "", detail: item.detail || "" });
                 return;
             }
             const existing = map.get(key);
             existing.themes = uniqueMerge(existing.themes, item.themes);
             existing.sources = uniqueMerge(existing.sources, item.sources);
             if (!existing.cat && item.cat) existing.cat = item.cat;
+            if (!existing.detail && item.detail) existing.detail = item.detail;
             if (item.clue && item.clue !== 'Définition absente' && item.clue !== existing.clue) {
                 const parts = existing.clue === 'Définition absente' ? [] : existing.clue.split(' / ');
                 if (!parts.includes(item.clue) && parts.length < 4) {
@@ -2380,14 +2427,17 @@
             if (typeof item.cat === 'string') cat = item.cat.trim();
             else if (typeof item.categorie === 'string') cat = item.categorie.trim();
             const note = typeof item.note === 'string' ? item.note : (typeof item.notes === 'string' ? item.notes : '');
-            const m = note.match(/Source\s*:\s*(.+?)(?:\.\s|\.$|$)/);
-            if (m) {
+            // Un mot peut avoir plusieurs "Source :" (ex. KODTHAI + un cours).
+            const re = /Source\s*:\s*(.+?)(?:\.\s|\.$|$)/g;
+            let m;
+            while ((m = re.exec(note)) !== null) {
                 const src = cleanSource(m[1]);
                 if (src) {
-                    sources.push(src);
+                    if (!sources.includes(src)) sources.push(src);
                     const parent = src.split(' · ')[0];
-                    if (parent && parent !== src) sources.push(parent);
+                    if (parent && parent !== src && !sources.includes(parent)) sources.push(parent);
                 }
+                if (m[0] === '') re.lastIndex++;
             }
         }
         return { themes, sources, cat };
@@ -2493,6 +2543,7 @@
     // Relance les exercices avec le lexique filtré.
     function applyFilters() {
         updateFilterSummary();
+        updateStatsDisplay();
         rebuildPhraseBank();
         if (fullLexiconData.length === 0) return;
         const pool = lexiconPool();
@@ -2585,6 +2636,7 @@
                 results.push({
                     themes: meta.themes, sources: meta.sources, cat: meta.cat,
                     sensLong: (meta.cat === 'Expression' && typeof item.sens === 'string') ? item.sens.trim() : '',
+                    detail: (typeof item === 'object') ? buildDetail(item, item.note || item.notes) : '',
                     noteLex: (meta.cat === 'Expression' && typeof item.note === 'string') ? item.note.trim() : '',
                     id: `${fileIndex}-${index}`,
                     clue: (typeof traduction === 'string' && traduction.trim() !== "") ? traduction.trim() : "Définition absente",
@@ -2651,7 +2703,7 @@
         const rowsHtml = words.map((item, idx) => {
             const chars = splitThaiGraphemes(item.thai);
             const boxes = chars.map(() => `<span class="print-box"></span>`).join('');
-            const clueSafe = item.clue.replace(/</g, '&lt;');
+            const clueSafe = shortenClue(item.clue).replace(/</g, '&lt;');
             return `
                 <div class="print-row">
                     <div class="print-num">${idx + 1}.</div>
@@ -2893,7 +2945,24 @@
             else inProgress++;
         });
 
-        el.innerText = `📊 Maîtrisés : ${mastered} · En cours : ${inProgress} · À revoir : ${toReview} · Jamais vus : ${neverSeen}`;
+        let txt = `📊 Tout le lexique — Maîtrisés : ${mastered} · En cours : ${inProgress} · À revoir : ${toReview} · Jamais vus : ${neverSeen}`;
+
+        // Même décompte pour le filtre actif (thème / source), ex. un cours.
+        if (activeThemes.size > 0 || activeSources.size > 0) {
+            let fm = 0, fp = 0, fr = 0, fn = 0;
+            const fpool = lexiconPool();
+            fpool.forEach(item => {
+                const stat = wordStats[wordKey(item)];
+                if (!stat) { fn++; return; }
+                if (stat.level >= 6) fm++;
+                else if (stat.level === 0 && stat.seenCount > 0) fr++;
+                else fp++;
+            });
+            const names = [...activeSources, ...activeThemes];
+            const label = names.length > 2 ? names.slice(0, 2).join(' + ') + ' +' + (names.length - 2) : names.join(' + ');
+            txt += `\n🎯 ${label} (${fpool.length} mots) — Maîtrisés : ${fm} · En cours : ${fp} · À revoir : ${fr} · Jamais vus : ${fn}`;
+        }
+        el.innerText = txt;
     }
 
     function resetStatsOnly() {
@@ -3199,7 +3268,27 @@
                 ? ` <span class="rom-hint" data-word-index="${wordIndex}" data-revealed="false" style="display: ${romAlwaysEnabled ? 'inline' : 'none'}; color: var(--primary); font-style: italic; font-size: 0.85rem;">[${romSafe}]</span>`
                 : '';
 
-            defDiv.innerHTML = `<strong>${wordIndex + 1}.</strong> ${item.clue} <span style="color: var(--text-muted); font-size: 0.85rem;">(${chars.length} cases · ${levelBadge})</span>${romHtml}`;
+            const shortClue = shortenClue(item.clue).replace(/</g, '&lt;');
+            defDiv.innerHTML = `<strong>${wordIndex + 1}.</strong> ${shortClue} <span style="color: var(--text-muted); font-size: 0.85rem;">(${chars.length} cases · ${levelBadge})</span>${romHtml}`;
+            const detailText = detailTextFor(item);
+            if (detailText) {
+                const detBtn = document.createElement('button');
+                detBtn.type = 'button';
+                detBtn.className = 'detail-btn';
+                detBtn.textContent = 'ℹ️ Détails';
+                const detBox = document.createElement('div');
+                detBox.className = 'clue-detail';
+                detBox.style.display = 'none';
+                detBox.textContent = detailText;
+                detBtn.addEventListener('click', () => {
+                    const open = detBox.style.display !== 'none';
+                    detBox.style.display = open ? 'none' : 'block';
+                    detBtn.textContent = open ? 'ℹ️ Détails' : '▲ Masquer';
+                });
+                defDiv.appendChild(document.createTextNode(' '));
+                defDiv.appendChild(detBtn);
+                defDiv.appendChild(detBox);
+            }
             rowDiv.appendChild(defDiv);
 
             const cellsDiv = document.createElement('div');

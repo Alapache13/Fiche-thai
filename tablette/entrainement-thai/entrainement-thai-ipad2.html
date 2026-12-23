@@ -1,0 +1,3517 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entraînement Thaï - Multi-Lexique · thèmes, sources, phrases et audio</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --error: #ef4444;
+            --black-cell: #0f172a;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 230px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 { font-size: 1.4rem; margin-bottom: 5px; }
+        .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+        .import-box {
+            background-color: var(--card-bg);
+            border: 2px dashed var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .import-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            border-top: 1px solid var(--border-color);
+            padding-top: 12px;
+            display: none;
+        }
+
+        .word-row {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .detail-btn { font-size: 0.75rem; padding: 2px 8px; margin-left: 6px; background-color: var(--border-color); color: var(--text-color); border: none; border-radius: 4px; cursor: pointer; vertical-align: middle; }
+        .clue-detail { margin-top: 6px; padding: 6px 10px; font-size: 0.88rem; font-weight: 400; color: var(--text-muted); background: rgba(127,127,127,0.12); border-radius: 6px; }
+
+        .definition {
+            font-size: 1rem;
+            color: var(--text-color);
+            font-weight: 500;
+        }
+
+        .cells-container {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .grid-cell {
+            width: 44px;
+            height: 45px;
+            text-align: center;
+            font-size: 1.15rem;
+            font-weight: bold;
+            background-color: #ffffff;
+            color: #000000;
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            outline: none;
+        }
+
+        .grid-cell:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
+        }
+
+        .grid-cell.correct {
+            background-color: rgba(16, 185, 129, 0.2);
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .grid-cell.incorrect {
+            background-color: rgba(239, 68, 68, 0.2);
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        .grid-cell.hinted {
+            border-style: dashed;
+        }
+
+        .separator-cell {
+            width: 25px;
+            height: 45px;
+            background-color: var(--black-cell);
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--border-color);
+            font-weight: bold;
+        }
+
+        .actions {
+            margin-top: 20px;
+            display: flex;
+        }
+
+        button, select, input[type="file"] {
+            background-color: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        button.btn-primary {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            font-weight: 600;
+        }
+
+        button:hover { background-color: #2563eb; }
+
+        .score-board, .error-message {
+            margin-top: 15px;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+        .error-message {
+            color: var(--error);
+            background: rgba(239, 68, 68, 0.1);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--error);
+        }
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .mode-tab {
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .mode-tab.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: var(--text-color);
+            font-weight: 600;
+        }
+        .letter-tile {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            height: 44px;
+            padding: 0 8px;
+            margin: 4px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background-color: #ffffff;
+            color: #000000;
+            border-radius: 6px;
+            border: 2px solid var(--border-color);
+        }
+        .letter-tile.vowel {
+            background-color: #fef3c7;
+            border-color: #d97706;
+        }
+        .freebuild-found-item {
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .thai-keyboard {
+            background-color: var(--card-bg);
+            border-top: 2px solid var(--border-color);
+            padding: 10px;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .thai-keyboard-inner {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .kb-toggle-bar {
+            display: flex;
+            justify-content: center;
+        }
+        .kb-toggle-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 2px 12px 6px;
+        }
+        .kb-toggle-btn:hover {
+            color: var(--text-color);
+        }
+        .kb-row {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            margin-bottom: 4px;
+            flex-wrap: wrap;
+        }
+        .kb-key {
+            min-width: 34px;
+            height: 36px;
+            padding: 0 6px;
+            font-size: 1rem;
+            background-color: #ffffff;
+            color: #000000;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .kb-key:hover {
+            background-color: #e5e7eb;
+        }
+        .kb-key.kb-special {
+            background-color: var(--border-color);
+            color: var(--text-color);
+            min-width: 60px;
+            font-size: 0.85rem;
+        }
+        .kb-key.kb-special.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .kb-key.kb-space {
+            min-width: 200px;
+        }
+        .class-badge {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .class-badge.mid {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            border: 1px solid #3b82f6;
+        }
+        .class-badge.high {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid #ef4444;
+        }
+        .class-badge.low {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid #10b981;
+        }
+        .class-badge.short {
+            background-color: rgba(217, 119, 6, 0.2);
+            color: #fbbf24;
+            border: 1px solid #d97706;
+        }
+        .class-badge.long {
+            background-color: rgba(139, 92, 246, 0.2);
+            color: #a78bfa;
+            border: 1px solid #8b5cf6;
+        }
+        .alphabet-subtabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .alphabet-subtab {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .alphabet-subtab.active {
+            background-color: var(--border-color);
+            color: var(--text-color);
+            font-weight: 600;
+        }
+        .alphabet-type-filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+        }
+        .alphabet-type-filters label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+        .flashcard-box {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 30px 20px;
+            text-align: center;
+        }
+        .flashcard-char {
+            font-size: 4rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .flashcard-prompt {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+        .flashcard-answer {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 1.15rem;
+        }
+        .flashcard-answer .fa-sub {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+        .flashcard-grade-buttons {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        .btn-grade-bad {
+            background-color: rgba(239, 68, 68, 0.15);
+            border-color: var(--error);
+            color: #f87171;
+        }
+        .btn-grade-good {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: var(--success);
+            color: #34d399;
+        }
+        .ref-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        .ref-table th, .ref-table td {
+            border: 1px solid var(--border-color);
+            padding: 6px 8px;
+            text-align: left;
+        }
+        .ref-table th {
+            background-color: var(--card-bg);
+            color: var(--text-muted);
+        }
+        .ref-table td.ref-char {
+            font-size: 1.3rem;
+            font-weight: bold;
+            text-align: center;
+        }
+        .ref-table tr.obsolete {
+            opacity: 0.55;
+        }
+    
+    .filters-box { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+    .filters-title { font-weight: bold; margin-bottom: 8px; }
+    .filters-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .filters-cols { grid-template-columns: 1fr; } }
+    .filters-head { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px; }
+    .filter-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-color); margin-bottom: 4px; background: #fff; color: #000; }
+    .filter-list { max-height: 170px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; padding: 4px 6px; }
+    .filter-item { display: block; font-size: 0.85rem; padding: 2px 0; cursor: pointer; }
+    .filter-count { color: var(--text-muted); font-size: 0.75rem; margin-left: 4px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🇹🇭 Entraînement Mémoire : Multi-Lexique</h1>
+    <div class="subtitle">Sélectionne tes fichiers JSON (filtrage intelligent des définitions).</div>
+
+    <div class="mode-tabs">
+        <div class="mode-tab active" id="tab-crossword" onclick="switchMode('crossword')">🧩 Mots fléchés</div>
+        <div class="mode-tab" id="tab-freebuild" onclick="switchMode('freebuild')">🔤 Construction libre</div>
+        <div class="mode-tab" id="tab-alphabet" onclick="switchMode('alphabet')">🔡 Alphabet</div>
+        <div class="mode-tab" id="tab-phrases" onclick="switchMode('phrases')">💬 Phrases</div>
+    </div>
+
+    <div class="thai-keyboard" id="thai-keyboard">
+        <div class="kb-toggle-bar">
+            <button type="button" class="kb-toggle-btn" id="kb-toggle-btn" onclick="toggleKeyboardCollapse()">⌨️ Masquer le clavier ▼</button>
+        </div>
+        <div class="thai-keyboard-inner" id="kb-body">
+            <div class="kb-row" id="kb-row-0"></div>
+            <div class="kb-row" id="kb-row-1"></div>
+            <div class="kb-row" id="kb-row-2"></div>
+            <div class="kb-row" id="kb-row-3"></div>
+            <div class="kb-row">
+                <button type="button" class="kb-key kb-special" id="kb-shift-btn" onmousedown="event.preventDefault()" onclick="toggleKbShift()">⇧ Maj</button>
+                <button type="button" class="kb-key kb-space" onmousedown="event.preventDefault()" onclick="kbInsert(' ')">Espace</button>
+                <button type="button" class="kb-key kb-special" onmousedown="event.preventDefault()" onclick="kbBackspace()">⌫</button>
+            </div>
+            <div style="text-align: center; font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Clique d'abord dans une case ou le champ de saisie, puis utilise ce clavier.</div>
+        </div>
+    </div>
+
+    <div class="import-box">
+        <div class="import-row">
+            <div>
+                <strong>1. Charger tes fichiers JSON :</strong><br>
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Sélection multiple autorisée.</span>
+            </div>
+            <input type="file" id="json-file-input" multiple onchange="loadMultipleLexicons(event)">
+        </div>
+
+        <div class="import-row">
+            <div>
+                <strong>2. (Facultatif) Dossier des audios :</strong><br>
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Choisis <code>audio_thai</code> pour entendre les mots et les phrases. À refaire à chaque ouverture.</span>
+            </div>
+            <input type="file" id="audio-folder-input" webkitdirectory multiple onchange="loadAudioFolder(event)">
+            <span id="audio-status" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+        </div>
+
+        <div id="controls-row" class="controls-row">
+            <div>
+                <label for="word-count-select" style="font-size: 0.9rem; color: var(--text-muted);">Taille de la session :</label>
+                <select id="word-count-select" onchange="onSessionSizeChange()">
+                    <option value="5" selected>5 mots</option>
+                    <option value="10">10 mots</option>
+                    <option value="15">15 mots</option>
+                    <option value="20">20 mots</option>
+                    <option value="50">50 mots</option>
+                    <option value="custom">Libre (je choisis le nombre)</option>
+                    <option value="all">Tous les mots chargés</option>
+                </select>
+                <input type="number" id="word-count-custom" min="1" max="200" value="8" style="display: none; width: 70px; padding: 6px; border-radius: 6px; border: 2px solid var(--border-color);" onchange="onSessionSizeChange()"> <span id="word-count-custom-label" style="display: none; font-size: 0.85rem; color: var(--text-muted);">mots</span>
+            </div>
+            <button class="btn-primary" onclick="generateNewSession()">🎲 Lancer une nouvelle session aléatoire</button>
+            <button onclick="printWorksheet()" style="background-color: var(--border-color);">🖨️ Imprimer une feuille</button>
+            <label style="font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" id="rom-always-checkbox" onchange="toggleRomAlways()">
+                🔤 Toujours afficher la romanisation
+            </label>
+            <span id="lexicon-stats" style="font-size: 0.85rem; color: var(--text-muted); margin-left: auto;"></span>
+        </div>
+        <div id="filters-box" class="filters-box" style="display: none;">
+            <div class="filters-title">🎯 Travailler un thème ou une source <span style="font-weight: normal; color: var(--text-muted);">(rien de coché = tous les mots)</span></div>
+            <div class="filters-cols">
+                <div>
+                    <div class="filters-head">Thèmes</div>
+                    <input type="text" id="filter-themes-search" class="filter-search" placeholder="Chercher un thème…" oninput="renderFilterList('themes')">
+                    <div id="filter-themes-list" class="filter-list"></div>
+                </div>
+                <div>
+                    <div class="filters-head">Sources (vidéos, textes)</div>
+                    <input type="text" id="filter-sources-search" class="filter-search" placeholder="Chercher une source…" oninput="renderFilterList('sources')">
+                    <div id="filter-sources-list" class="filter-list"></div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
+                <button onclick="clearFilters()" style="background-color: var(--border-color);">✖ Effacer les filtres</button>
+                <span id="filter-summary" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+            </div>
+        </div>
+        <div id="srs-stats" style="font-size: 0.85rem; color: var(--text-muted);"></div>
+        <div class="import-row">
+            <button onclick="exportAllData()" style="background-color: var(--success); border-color: var(--success);">💾 Sauvegarder tout (fichier .js)</button>
+            <button onclick="document.getElementById('restore-file-input').click()" style="background-color: var(--border-color);">📂 Restaurer une sauvegarde</button>
+            <input type="file" id="restore-file-input" accept=".js,.json,application/json" style="display: none;" onchange="importAllData(event)">
+            <span id="backup-status" style="font-size: 0.8rem; color: var(--text-muted);"></span>
+            <button onclick="if(confirm('Effacer le lexique et les réponses sauvegardés ?')) forgetSavedData();" style="background-color: var(--border-color);">🗑️ Oublier la sauvegarde</button>
+            <button onclick="if(confirm('Réinitialiser les niveaux de suivi (le lexique et la session restent) ?')) resetStatsOnly();" style="background-color: var(--border-color);">🔄 Réinitialiser le suivi</button>
+            <button onclick="checkLexiconQuality()" style="background-color: var(--border-color);">🔍 Vérifier le lexique (espace/latin)</button>
+            <button onclick="checkLexiconExamples()" style="background-color: var(--border-color);">🔎 Vérifier via les exemples (thaï vs ex)</button>
+        </div>
+        <div id="quality-report"></div>
+        <div id="example-check-report"></div>
+    </div>
+
+    <div id="error-container"></div>
+
+    <div id="crossword-panel">
+        <div id="round-info" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;"></div>
+        <div id="grid-container">
+            <div style="text-align: center; color: var(--text-muted); padding: 40px;">Sélectionne tes fichiers JSON ci-dessus pour commencer...</div>
+        </div>
+
+        <div class="actions" id="action-buttons" style="display: none;">
+            <button class="btn-primary" onclick="checkAnswers()">Vérifier les réponses</button>
+            <button onclick="resetCurrentGrid()" style="background-color: var(--border-color); margin-left: 10px;">Effacer</button>
+            <button id="next-round-button" class="btn-primary" onclick="startNextRound()" style="display: none; margin-left: 10px; background-color: var(--success); border-color: var(--success);">▶️ Manche suivante (avec rattrapage)</button>
+        </div>
+
+        <div id="score-board" class="score-board"></div>
+    </div>
+
+    <div id="freebuild-panel" style="display: none;">
+        <div style="text-align: center; color: var(--text-muted); padding: 20px 0 10px;" id="freebuild-empty-msg">Importe un lexique dans l'onglet "Mots fléchés" pour commencer.</div>
+
+        <div id="freebuild-content" style="display: none;">
+            <div class="word-row">
+                <div class="definition">Consonnes :</div>
+                <div id="freebuild-consonants"></div>
+            </div>
+            <div class="word-row">
+                <div class="definition">Voyelles / signes :</div>
+                <div id="freebuild-vowels"></div>
+            </div>
+
+            <div class="actions">
+                <button class="btn-primary" onclick="newFreebuildRound()">🎲 Nouveau tirage</button>
+            </div>
+
+            <div class="word-row" style="margin-top: 15px;">
+                <div class="definition">Écris un mot que tu connais avec ces lettres :</div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input type="text" id="freebuild-input" style="flex: 1; padding: 10px; font-size: 1.1rem; border-radius: 6px; border: 2px solid var(--border-color); background-color: #ffffff; color: #000000;" placeholder="พิมพ์คำ...">
+                    <button class="btn-primary" onclick="submitFreebuildWord()">Ajouter</button>
+                </div>
+                <div id="freebuild-message" style="margin-top: 8px; font-size: 0.9rem;"></div>
+            </div>
+
+            <div class="score-board" id="freebuild-score"></div>
+            <div id="freebuild-found-list"></div>
+        </div>
+    </div>
+
+    <div id="alphabet-panel" style="display: none;">
+        <div class="alphabet-subtabs">
+            <div class="alphabet-subtab active" id="letter-type-tab-consonants" onclick="switchLetterType('consonants')">🔤 Consonnes</div>
+            <div class="alphabet-subtab" id="letter-type-tab-vowels" onclick="switchLetterType('vowels')">🔠 Voyelles</div>
+        </div>
+
+        <div class="alphabet-subtabs">
+            <div class="alphabet-subtab active" id="alphabet-subtab-flashcards" onclick="switchAlphabetView('flashcards')">📇 Flashcards</div>
+            <div class="alphabet-subtab" id="alphabet-subtab-reference" onclick="switchAlphabetView('reference')">📋 Tableau de référence</div>
+        </div>
+
+        <div id="alphabet-flashcards-view">
+            <div class="alphabet-type-filters" id="alpha-filters-consonants">
+                <label><input type="checkbox" id="alpha-type-name" checked onchange="onAlphabetTypeFilterChange()"> Nom complet</label>
+                <label><input type="checkbox" id="alpha-type-class" checked onchange="onAlphabetTypeFilterChange()"> Classe (basse/moyenne/haute)</label>
+                <label><input type="checkbox" id="alpha-type-final" checked onchange="onAlphabetTypeFilterChange()"> Son final (ตัวสะกด)</label>
+                <button onclick="if(confirm('Réinitialiser les niveaux de suivi des consonnes ?')) resetAlphabetStats();" style="background-color: var(--border-color); margin-left: auto;">🔄 Réinitialiser le suivi</button>
+            </div>
+            <div class="alphabet-type-filters" id="alpha-filters-vowels" style="display: none;">
+                <label><input type="checkbox" id="alpha-vtype-name" checked onchange="onAlphabetTypeFilterChange()"> Nom de la voyelle (สระ)</label>
+                <label><input type="checkbox" id="alpha-vtype-length" checked onchange="onAlphabetTypeFilterChange()"> Longueur (courte/longue)</label>
+                <button onclick="if(confirm('Réinitialiser les niveaux de suivi des voyelles ?')) resetAlphabetStats();" style="background-color: var(--border-color); margin-left: auto;">🔄 Réinitialiser le suivi</button>
+            </div>
+            <div id="alphabet-stats" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;"></div>
+            <div id="alphabet-card-container"></div>
+        </div>
+
+        <div id="alphabet-reference-view" style="display: none;">
+            <div id="alphabet-reference-table"></div>
+        </div>
+    </div>
+
+    <div id="phrases-panel" style="display: none;">
+        <div class="alphabet-subtabs">
+            <div class="alphabet-subtab active" id="phrase-subtab-practice" onclick="switchPhraseView('practice')">📝 Pratique</div>
+            <div class="alphabet-subtab" id="phrase-subtab-reference" onclick="switchPhraseView('reference')">📋 Liste de référence</div>
+        </div>
+
+        <div id="phrase-practice-view">
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+                ℹ️ Par défaut, les phrases utilisent ฉัน (« je », neutre) et เธอ (« tu », familier). Adapte librement selon le contexte : ผม (« je », locuteur masculin, poli) · คุณ (« tu/vous », neutre et poli, pour un inconnu) · เขา (« il/elle ») · เรา (« nous », parfois « je » entre amis).
+            </div>
+            <div style="font-size: 0.85rem; margin-bottom: 8px;">
+                <label><input type="checkbox" id="phrase-dictation-cb" onchange="onPhraseDictationChange(this)"> 🎧 Dictée : écouter puis écrire (phrases avec audio)</label>
+            </div>
+            <div class="alphabet-type-filters" id="phrase-category-filters"></div>
+            <div id="phrase-stats" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;"></div>
+            <div id="phrase-card-container"></div>
+        </div>
+
+        <div id="phrase-reference-view" style="display: none;">
+            <div id="phrase-reference-table"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let fullLexiconData = [];
+    let currentWordsData = [];
+    let wordStats = {};
+    let roundCounter = 0;
+    let pendingForcedWords = [];
+    let roundVerifiedOnce = false;
+
+    // ---- Mode "Construction libre" ----
+    // Jeu de rappel libre : à partir d'un tirage de consonnes et de voyelles
+    // (les plus courantes, pas les lettres formelles/rares), l'utilisateur
+    // cherche de mémoire des mots de son lexique qui n'utilisent QUE ces
+    // lettres. Contrairement aux mots fléchés (rappel guidé par un indice de
+    // sens), ici rien n'indique quel mot chercher : c'est un rappel généatif
+    // pur, plus proche de la production orale réelle.
+    //
+    // Validation : impossible de vérifier à coup sûr qu'un mot est "bien
+    // construit" sans analyseur syllabique thaï complet. On vérifie donc (1)
+    // que le mot existe réellement dans le lexique importé, et (2) que
+    // chaque lettre/signe qu'il contient fait partie du tirage — les deux
+    // combinés filtrent déjà très efficacement.
+
+    const DEFAULT_CONSONANTS_POOL = ['ก','ข','ค','ง','จ','ช','ด','ต','ถ','ท','น','บ','ป','ผ','พ','ฟ','ม','ย','ร','ล','ว','ส','ห','อ'];
+    const DEFAULT_VOWELS_POOL = ['อะ','อา','อิ','อี','อึ','อื','อุ','อู','เอ','แอ','โอ','ไอ','อัว','เอือ','อ่','อ้'];
+
+    // ---- Données de l'alphabet consonantique thaï (44 consonnes) ----
+    // class : 'mid' (moyenne), 'high' (haute), 'low' (basse) — détermine les
+    // règles de ton.
+    // finalGroup / finalSound : le son que fait la consonne en position
+    // finale (ตัวสะกด). Plusieurs consonnes très différentes à l'écrit
+    // partagent le même son final, d'où les 8 "familles" (แม่...) + les
+    // consonnes jamais utilisées en position finale.
+    const ALPHABET_DATA = [
+        { char: 'ก', acro: 'ไก่', translit: 'kɔɔ kài', meaning: 'poulet', cls: 'mid', finalGroup: 'แม่กก', finalSound: '-k' },
+        { char: 'ข', acro: 'ไข่', translit: 'khɔ̌ɔ khài', meaning: 'œuf', cls: 'high', finalGroup: 'แม่กก', finalSound: '-k' },
+        { char: 'ฃ', acro: 'ขวด', translit: 'khɔ̌ɔ khùuat', meaning: 'bouteille', cls: 'high', finalGroup: 'แม่กก', finalSound: '-k', obsolete: true },
+        { char: 'ค', acro: 'ควาย', translit: 'khɔɔ khwaai', meaning: 'buffle', cls: 'low', finalGroup: 'แม่กก', finalSound: '-k' },
+        { char: 'ฅ', acro: 'คน', translit: 'khɔɔ khon', meaning: 'personne', cls: 'low', finalGroup: 'แม่กก', finalSound: '-k', obsolete: true },
+        { char: 'ฆ', acro: 'ระฆัง', translit: 'khɔɔ rakhang', meaning: 'cloche', cls: 'low', finalGroup: 'แม่กก', finalSound: '-k' },
+        { char: 'ง', acro: 'งู', translit: 'ngɔɔ nguu', meaning: 'serpent', cls: 'low', finalGroup: 'แม่กง', finalSound: '-ng' },
+        { char: 'จ', acro: 'จาน', translit: 'cɔɔ caan', meaning: 'assiette', cls: 'mid', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฉ', acro: 'ฉิ่ง', translit: 'chɔ̌ɔ chìng', meaning: 'petites cymbales', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ช', acro: 'ช้าง', translit: 'chɔɔ cháang', meaning: 'éléphant', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ซ', acro: 'โซ่', translit: 'sɔɔ sôo', meaning: 'chaîne', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฌ', acro: 'เฌอ', translit: 'chɔɔ chəə', meaning: 'arbuste', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ญ', acro: 'หญิง', translit: 'yɔɔ yǐng', meaning: 'femme', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'ฎ', acro: 'ชฎา', translit: 'dɔɔ chadaa', meaning: 'coiffe thaïe', cls: 'mid', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฏ', acro: 'ปฏัก', translit: 'tɔɔ pàtàk', meaning: 'aiguillon (bâton à bétail)', cls: 'mid', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฐ', acro: 'ฐาน', translit: 'thɔ̌ɔ thǎan', meaning: 'socle, base', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฑ', acro: 'มณโฑ', translit: 'thɔɔ montho', meaning: 'Montho (personnage du Ramakien)', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ฒ', acro: 'ผู้เฒ่า', translit: 'thɔɔ phûuthâo', meaning: 'vieillard', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ณ', acro: 'เณร', translit: 'nɔɔ neen', meaning: 'novice bouddhiste', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'ด', acro: 'เด็ก', translit: 'dɔɔ dèk', meaning: 'enfant', cls: 'mid', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ต', acro: 'เต่า', translit: 'tɔɔ tào', meaning: 'tortue', cls: 'mid', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ถ', acro: 'ถุง', translit: 'thɔ̌ɔ thǔng', meaning: 'sac', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ท', acro: 'ทหาร', translit: 'thɔɔ thahǎan', meaning: 'soldat', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ธ', acro: 'ธง', translit: 'thɔɔ thong', meaning: 'drapeau', cls: 'low', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'น', acro: 'หนู', translit: 'nɔɔ nǔu', meaning: 'souris, rat', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'บ', acro: 'ใบไม้', translit: 'bɔɔ baimáai', meaning: 'feuille', cls: 'mid', finalGroup: 'แม่กบ', finalSound: '-p' },
+        { char: 'ป', acro: 'ปลา', translit: 'pɔɔ plaa', meaning: 'poisson', cls: 'mid', finalGroup: 'แม่กบ', finalSound: '-p' },
+        { char: 'ผ', acro: 'ผึ้ง', translit: 'phɔ̌ɔ phûeng', meaning: 'abeille', cls: 'high', finalGroup: '—', finalSound: '—' },
+        { char: 'ฝ', acro: 'ฝา', translit: 'fɔ̌ɔ fǎa', meaning: 'couvercle', cls: 'high', finalGroup: '—', finalSound: '—' },
+        { char: 'พ', acro: 'พาน', translit: 'phɔɔ phaan', meaning: 'plateau à offrandes', cls: 'low', finalGroup: 'แม่กบ', finalSound: '-p' },
+        { char: 'ฟ', acro: 'ฟัน', translit: 'fɔɔ fan', meaning: 'dent', cls: 'low', finalGroup: 'แม่กบ', finalSound: '-p' },
+        { char: 'ภ', acro: 'สำเภา', translit: 'phɔɔ sǎmphao', meaning: 'jonque (bateau)', cls: 'low', finalGroup: 'แม่กบ', finalSound: '-p' },
+        { char: 'ม', acro: 'ม้า', translit: 'mɔɔ máa', meaning: 'cheval', cls: 'low', finalGroup: 'แม่กม', finalSound: '-m' },
+        { char: 'ย', acro: 'ยักษ์', translit: 'yɔɔ yák', meaning: 'géant, démon', cls: 'low', finalGroup: 'แม่เกย', finalSound: '-y' },
+        { char: 'ร', acro: 'เรือ', translit: 'rɔɔ ruea', meaning: 'bateau', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'ล', acro: 'ลิง', translit: 'lɔɔ ling', meaning: 'singe', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'ว', acro: 'แหวน', translit: 'wɔɔ wǎen', meaning: 'bague', cls: 'low', finalGroup: 'แม่เกอว', finalSound: '-w' },
+        { char: 'ศ', acro: 'ศาลา', translit: 'sɔ̌ɔ sǎalaa', meaning: 'pavillon', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ษ', acro: 'ฤๅษี', translit: 'sɔ̌ɔ rʉʉsǐi', meaning: 'ermite', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ส', acro: 'เสือ', translit: 'sɔ̌ɔ sʉ̌ea', meaning: 'tigre', cls: 'high', finalGroup: 'แม่กด', finalSound: '-t' },
+        { char: 'ห', acro: 'หีบ', translit: 'hɔ̌ɔ hìip', meaning: 'coffre', cls: 'high', finalGroup: '—', finalSound: '—' },
+        { char: 'ฬ', acro: 'จุฬา', translit: 'lɔɔ chulaa', meaning: 'cerf-volant (chula)', cls: 'low', finalGroup: 'แม่กน', finalSound: '-n' },
+        { char: 'อ', acro: 'อ่าง', translit: 'ɔɔ àang', meaning: 'bassine', cls: 'mid', finalGroup: '—', finalSound: '—' },
+        { char: 'ฮ', acro: 'นกฮูก', translit: 'hɔɔ nókhûuk', meaning: 'hibou', cls: 'low', finalGroup: '—', finalSound: '—' }
+    ];
+
+    const CLASS_LABELS = { mid: 'Moyenne (กลาง)', high: 'Haute (สูง)', low: 'Basse (ต่ำ)' };
+
+    // ---- Données des voyelles thaïes ----
+    // Le caractère อ dans "char" est un EMPLACEMENT de consonne (convention
+    // pédagogique habituelle, comme ailleurs dans cet outil), pas la lettre
+    // อ elle-même. "length" (courte/longue) est l'info la plus importante à
+    // retenir pour les voyelles : c'est elle qui conditionne les règles de
+    // ton (avec la classe de la consonne et le type de syllabe).
+    const VOWEL_DATA = [
+        { char: 'อะ', name: 'สระอะ', translit: 'sara a', ipa: '/a/', length: 'short' },
+        { char: 'อา', name: 'สระอา', translit: 'sara aa', ipa: '/aː/', length: 'long' },
+        { char: 'อิ', name: 'สระอิ', translit: 'sara i', ipa: '/i/', length: 'short' },
+        { char: 'อี', name: 'สระอี', translit: 'sara ii', ipa: '/iː/', length: 'long' },
+        { char: 'อึ', name: 'สระอึ', translit: 'sara ue', ipa: '/ɯ/', length: 'short' },
+        { char: 'อื', name: 'สระอือ', translit: 'sara uee', ipa: '/ɯː/', length: 'long' },
+        { char: 'อุ', name: 'สระอุ', translit: 'sara u', ipa: '/u/', length: 'short' },
+        { char: 'อู', name: 'สระอู', translit: 'sara uu', ipa: '/uː/', length: 'long' },
+        { char: 'เอะ', name: 'สระเอะ', translit: 'sara e', ipa: '/e/', length: 'short' },
+        { char: 'เอ', name: 'สระเอ', translit: 'sara ee', ipa: '/eː/', length: 'long' },
+        { char: 'แอะ', name: 'สระแอะ', translit: 'sara ae', ipa: '/ɛ/', length: 'short' },
+        { char: 'แอ', name: 'สระแอ', translit: 'sara aae', ipa: '/ɛː/', length: 'long' },
+        { char: 'โอะ', name: 'สระโอะ', translit: 'sara o', ipa: '/o/', length: 'short' },
+        { char: 'โอ', name: 'สระโอ', translit: 'sara oo', ipa: '/oː/', length: 'long' },
+        { char: 'เอาะ', name: 'สระเอาะ', translit: 'sara o (ouvert)', ipa: '/ɔ/', length: 'short' },
+        { char: 'ออ', name: 'สระออ', translit: 'sara or', ipa: '/ɔː/', length: 'long' },
+        { char: 'เออะ', name: 'สระเออะ', translit: 'sara oe', ipa: '/ɤ/', length: 'short' },
+        { char: 'เออ', name: 'สระเออ', translit: 'sara oey', ipa: '/ɤː/', length: 'long' },
+        { char: 'เอียะ', name: 'สระเอียะ', translit: 'sara ia', ipa: '/ia/', length: 'short' },
+        { char: 'เอีย', name: 'สระเอีย', translit: 'sara ia', ipa: '/iːa/', length: 'long' },
+        { char: 'เอือะ', name: 'สระเอือะ', translit: 'sara uea', ipa: '/ɯa/', length: 'short' },
+        { char: 'เอือ', name: 'สระเอือ', translit: 'sara uea', ipa: '/ɯːa/', length: 'long' },
+        { char: 'อัวะ', name: 'สระอัวะ', translit: 'sara ua', ipa: '/ua/', length: 'short' },
+        { char: 'อัว', name: 'สระอัว', translit: 'sara ua', ipa: '/uːa/', length: 'long' },
+        { char: 'อำ', name: 'สระอำ', translit: 'sara am', ipa: '/am/', length: 'short' },
+        { char: 'ไอ', name: 'สระไอ (ไม้มลาย)', translit: 'sara ai (mai malai)', ipa: '/ai/', length: 'short' },
+        { char: 'ใอ', name: 'สระใอ (ไม้ม้วน)', translit: 'sara ai (mai muan)', ipa: '/ai/', length: 'short' },
+        { char: 'เอา', name: 'สระเอา', translit: 'sara ao', ipa: '/au/', length: 'short' }
+    ];
+
+    const LENGTH_LABELS = { short: 'Courte (สั้น)', long: 'Longue (ยาว)' };
+
+    // ---- Banque de phrases pour la production libre ("méthode des îlots") ----
+    // Chaque phrase française est une situation/intention à traduire de
+    // mémoire. La traduction thaïe donnée ici est UNE formulation naturelle
+    // et courante parmi d'autres possibles — l'objectif de l'exercice n'est
+    // pas de retomber mot pour mot dessus, mais de s'en rapprocher dans le
+    // sens et la construction. Les particules de politesse ครับ/ค่ะ (locuteur
+    // masculin / féminin) sont indiquées où elles s'appliquent naturellement ;
+    // ajuste selon ce qui te correspond.
+    const PHRASE_BANK_BUILTIN = [
+        { id: 'p01', cat: 'quotidien', fr: "Je viens te chercher.", thai: 'ฉันจะไปรับเธอ', translit: 'chǎn jà bpai ráp thooe', note: 'ไปรับ = aller chercher/récupérer quelqu\'un (par opposition à ไปหา, aller voir quelqu\'un). เธอ = "tu" familier (ami·e, partenaire) ; avec un inconnu, remplace par คุณ.' },
+        { id: 'p02', cat: 'quotidien', fr: "Je suis en retard.", thai: 'ฉันมาสาย', translit: 'chǎn maa sǎai', note: '' },
+        { id: 'p03', cat: 'quotidien', fr: "J'arrive dans dix minutes.", thai: 'ฉันจะถึงในอีกสิบนาที', translit: 'chǎn jà thǔeng nai ìik sìp naathii', note: '' },
+        { id: 'p04', cat: 'quotidien', fr: "Je t'appelle plus tard.", thai: 'เดี๋ยวฉันโทรหานะ', translit: 'dǐeow chǎn thoo hǎa ná', note: 'เดี๋ยว = dans un instant / tout à l\'heure.' },
+        { id: 'p05', cat: 'quotidien', fr: "N'oublie pas tes clés.", thai: 'อย่าลืมกุญแจนะ', translit: 'yàa luem gunjae ná', note: 'อย่า + verbe = défense/interdiction ("ne fais pas...").' },
+        { id: 'p06', cat: 'quotidien', fr: "Ferme la porte, s'il te plaît.", thai: 'ปิดประตูด้วยนะ', translit: 'bpìt bpratuu dûai ná', note: '' },
+        { id: 'p07', cat: 'quotidien', fr: "Il fait très chaud aujourd'hui.", thai: 'วันนี้ร้อนมาก', translit: 'wan níi rɔ́ɔn mâak', note: '' },
+        { id: 'p08', cat: 'quotidien', fr: "Il pleut dehors.", thai: 'ข้างนอกฝนตก', translit: 'khâang nɔ̂ɔk fǒn dtòk', note: 'ฝนตก = littéralement "la pluie tombe" (sujet + verbe, pas d\'équivalent de "il" impersonnel).' },
+        { id: 'p09', cat: 'salutations', fr: "Comment vas-tu ?", thai: 'สบายดีไหม', translit: 'sabaai dii mǎi', note: '' },
+        { id: 'p10', cat: 'salutations', fr: "Ça fait longtemps qu'on ne s'est pas vus.", thai: 'ไม่ได้เจอกันนานแล้วนะ', translit: 'mâi dâi jooe gan naan láew ná', note: '' },
+        { id: 'p11', cat: 'salutations', fr: "Merci beaucoup.", thai: 'ขอบคุณมากครับ/ค่ะ', translit: 'khɔ̀ɔp khun mâak khráp/khâ', note: '' },
+        { id: 'p12', cat: 'salutations', fr: "De rien.", thai: 'ไม่เป็นไร', translit: 'mâi bpen rai', note: 'Sert aussi pour "ce n\'est pas grave".' },
+        { id: 'p13', cat: 'salutations', fr: "Bon appétit.", thai: 'ทานให้อร่อยนะ', translit: 'thaan hâi arɔ̀i ná', note: '' },
+        { id: 'p14', cat: 'demandes', fr: "Peux-tu m'aider ?", thai: 'คุณช่วยฉันได้ไหม', translit: 'khun chûai chǎn dâi mǎi', note: 'คุณ = "tu/vous" neutre et poli, pour quelqu\'un que tu connais peu (à la différence de เธอ, plus familier).' },
+        { id: 'p15', cat: 'demandes', fr: "Un moment, s'il te plaît.", thai: 'รอสักครู่นะ', translit: 'rɔɔ sàk khrûu ná', note: '' },
+        { id: 'p16', cat: 'demandes', fr: "Peux-tu répéter, s'il te plaît ?", thai: 'คุณพูดอีกครั้งได้ไหม', translit: 'khun phûut ìik khráng dâi mǎi', note: '' },
+        { id: 'p17', cat: 'demandes', fr: "Je ne comprends pas.", thai: 'ฉันไม่เข้าใจ', translit: 'chǎn mâi khâo jai', note: '' },
+        { id: 'p18', cat: 'demandes', fr: "Peux-tu parler plus lentement ?", thai: 'คุณพูดช้าๆ ได้ไหม', translit: 'khun phûut cháa cháa dâi mǎi', note: 'ๆ répète le mot qui précède (cháa cháa = "lentement, lentement").' },
+        { id: 'p19', cat: 'sentiments', fr: "Je suis content(e) de te voir.", thai: 'ดีใจที่ได้เจอเธอ', translit: 'dii jai thîi dâi jooe thooe', note: '' },
+        { id: 'p20', cat: 'sentiments', fr: "Je suis fatigué(e).", thai: 'ฉันเหนื่อย', translit: 'chǎn nùeai', note: '' },
+        { id: 'p21', cat: 'sentiments', fr: "Je suis inquiet/inquiète.", thai: 'ฉันเป็นห่วง', translit: 'chǎn bpen hùang', note: '' },
+        { id: 'p22', cat: 'sentiments', fr: "J'ai faim.", thai: 'ฉันหิว', translit: 'chǎn hǐw', note: '' },
+        { id: 'p23', cat: 'sentiments', fr: "J'ai soif.", thai: 'ฉันหิวน้ำ', translit: 'chǎn hǐw náam', note: '' },
+        { id: 'p24', cat: 'deplacement', fr: "Où es-tu ?", thai: 'เธออยู่ที่ไหน', translit: 'thooe yùu thîi nǎi', note: '' },
+        { id: 'p25', cat: 'deplacement', fr: "Je suis presque arrivé(e).", thai: 'ฉันใกล้จะถึงแล้ว', translit: 'chǎn glâi jà thǔeng láew', note: '' },
+        { id: 'p26', cat: 'deplacement', fr: "Attends-moi devant la gare.", thai: 'รอฉันหน้าสถานีนะ', translit: 'rɔɔ chǎn nâa sathǎanii ná', note: '' },
+        { id: 'p27', cat: 'deplacement', fr: "Tourne à gauche.", thai: 'เลี้ยวซ้าย', translit: 'líeow sáai', note: '' },
+        { id: 'p28', cat: 'deplacement', fr: "Tourne à droite.", thai: 'เลี้ยวขวา', translit: 'líeow khwǎa', note: '' },
+        { id: 'p29', cat: 'deplacement', fr: "Continue tout droit.", thai: 'ตรงไป', translit: 'dtrong bpai', note: '' },
+        { id: 'p30', cat: 'restaurant', fr: "L'addition, s'il vous plaît.", thai: 'เก็บเงินด้วยค่ะ/ครับ', translit: 'gèp ngoen dûai khâ/khráp', note: '' },
+        { id: 'p31', cat: 'restaurant', fr: "Pas épicé, s'il vous plaît.", thai: 'ไม่เผ็ดนะคะ/ครับ', translit: 'mâi phèt ná khá/khráp', note: '' },
+        { id: 'p32', cat: 'restaurant', fr: "C'est délicieux.", thai: 'อร่อยมาก', translit: 'arɔ̀i mâak', note: '' },
+        { id: 'p33', cat: 'restaurant', fr: "Je voudrais un verre d'eau.", thai: 'ขอน้ำเปล่าหนึ่งแก้ว', translit: 'khɔ̌ɔ náam bplàao nùeng gâew', note: 'ขอ = formule de politesse pour demander quelque chose.' },
+        { id: 'p34', cat: 'temps', fr: "À quelle heure on se retrouve ?", thai: 'เจอกันกี่โมง', translit: 'jooe gan gìi moong', note: '' },
+        { id: 'p35', cat: 'temps', fr: "Demain, je suis libre.", thai: 'พรุ่งนี้ฉันว่าง', translit: 'phrûng níi chǎn wâang', note: '' },
+        { id: 'p36', cat: 'temps', fr: "Je dois y aller maintenant.", thai: 'ฉันต้องไปแล้ว', translit: 'chǎn dtɔ̂ng bpai láew', note: '' },
+        { id: 'p37', cat: 'temps', fr: "On se voit ce soir.", thai: 'เจอกันเย็นนี้', translit: 'jooe gan yen níi', note: '' },
+        { id: 'p38', cat: 'urgence', fr: "J'ai besoin d'un médecin.", thai: 'ฉันต้องการหมอ', translit: 'chǎn dtɔ̂ngkaan mɔ̌ɔ', note: '' },
+        { id: 'p39', cat: 'urgence', fr: "Appelle une ambulance.", thai: 'เรียกรถพยาบาลหน่อย', translit: 'rîak rót phayaabaan nɔ̀i', note: '' },
+        { id: 'p40', cat: 'urgence', fr: "J'ai mal ici.", thai: 'ฉันเจ็บตรงนี้', translit: 'chǎn jèp dtrong níi', note: '' },
+        { id: 'p41', cat: 'quotidien', fr: "Il/elle arrive dans cinq minutes.", thai: 'เขาจะมาถึงในห้านาที', translit: 'kháo jà maa thǔeng nai hâa naathii', note: 'เขา = "il / elle" (troisième personne, neutre en genre).' },
+        { id: 'p42', cat: 'deplacement', fr: "Allons-y ensemble.", thai: 'เราไปด้วยกันเถอะ', translit: 'rao bpai dûaikan thə̀', note: 'เรา = "nous" ; entre amis, เรา peut aussi vouloir dire "je" en registre familier.' },
+        { id: 'p43', cat: 'salutations', fr: "Je m'appelle... (donner son prénom).", thai: 'ผมชื่อ... / ฉันชื่อ...', translit: 'phǒm chûue... / chǎn chûue...', note: 'ผม = "je" réservé au locuteur masculin, registre poli ; ฉัน convient dans tous les cas.' }
+    ];
+
+    let PHRASE_BANK = [];
+    const PHRASE_CATEGORY_LABELS = {
+        lexique: 'Mon lexique (Expressions)',
+        quotidien: 'Quotidien',
+        salutations: 'Salutations',
+        demandes: 'Demandes',
+        sentiments: 'Sentiments',
+        deplacement: 'Déplacement',
+        restaurant: 'Restaurant',
+        temps: 'Temps',
+        urgence: 'Urgence'
+    };
+
+    let freebuildConsonants = [];
+    let freebuildVowels = [];
+    let freebuildFound = []; // [{thai, clue}]
+    let freebuildAllowedChars = new Set();
+
+    // ---- État du module "Alphabet" (flashcards consonnes) ----
+    let alphabetInitialized = false;
+    let alphabetStats = {}; // clé `${letterType}:${char}|${qtype}` -> {level, dueAt, seenCount, correctCount}
+    let alphabetCounter = 0; // s'incrémente à chaque carte notée (pas de "manches")
+    let alphabetLetterType = 'consonants'; // 'consonants' | 'vowels'
+    let alphabetActiveTypes = { consonants: ['name', 'class', 'final'], vowels: ['vname', 'vlength'] };
+    let alphabetView = 'flashcards'; // 'flashcards' | 'reference'
+    let alphabetCurrentCard = null; // {char, qtype}
+    let alphabetAnswerRevealed = false;
+
+    // ---- État du module "Phrases" (production libre, méthode des îlots) ----
+    let phraseInitialized = false;
+    let phraseStats = {}; // clé id de phrase -> {level, dueAt, seenCount, correctCount}
+    let phraseCounter = 0;
+    PHRASE_BANK = PHRASE_BANK_BUILTIN.slice();
+    let phraseActiveCategories = null; // null = toutes actives (rempli au premier init)
+    let phraseView = 'practice'; // 'practice' | 'reference'
+    let phraseCurrentId = null;
+    let phraseAnswerRevealed = false;
+    let phraseLastAttempt = '';
+
+    const STORAGE_KEY_FREEBUILD_ROUND = 'thai_training_freebuild_round_v1';
+    const STORAGE_KEY_FREEBUILD_FOUND = 'thai_training_freebuild_found_v1';
+
+    // ---- Clavier virtuel thaï (disposition Kedmanee standard) ----
+    // Permet de taper du thaï sans clavier physique configuré, en cliquant
+    // les touches. Insère dans le champ actuellement actif (case du mot
+    // fléché ou champ de "Construction libre").
+    let activeInputEl = null;
+    let kbShiftActive = false;
+
+    const KEDMANEE_LAYOUT = [
+        [{un:'ๅ',sh:'+'},{un:'/',sh:'๑'},{un:'-',sh:'๒'},{un:'ภ',sh:'๓'},{un:'ถ',sh:'๔'},{un:'ุ',sh:'ู'},{un:'ึ',sh:'฿'},{un:'ค',sh:'๕'},{un:'ต',sh:'๖'},{un:'จ',sh:'๗'},{un:'ข',sh:'๘'},{un:'ช',sh:'๙'}],
+        [{un:'ๆ',sh:'๐'},{un:'ไ',sh:'"'},{un:'ำ',sh:'ฎ'},{un:'พ',sh:'ฑ'},{un:'ะ',sh:'ธ'},{un:'ั',sh:'ํ'},{un:'ี',sh:'๊'},{un:'ร',sh:'ณ'},{un:'น',sh:'ฯ'},{un:'ย',sh:'ญ'},{un:'บ',sh:'ฐ'},{un:'ล',sh:','}],
+        [{un:'ฟ',sh:'ฤ'},{un:'ห',sh:'ฆ'},{un:'ก',sh:'ฏ'},{un:'ด',sh:'โ'},{un:'เ',sh:'ฌ'},{un:'้',sh:'็'},{un:'่',sh:'๋'},{un:'า',sh:'ษ'},{un:'ส',sh:'ศ'},{un:'ว',sh:'ซ'},{un:'ง',sh:'.'}],
+        [{un:'ผ',sh:'('},{un:'ป',sh:')'},{un:'แ',sh:'ฉ'},{un:'อ',sh:'ฮ'},{un:'ิ',sh:'ฺ'},{un:'ื',sh:'์'},{un:'ท',sh:'?'},{un:'ม',sh:'ฒ'},{un:'ใ',sh:'ฬ'},{un:'ฝ',sh:'ฦ'}]
+    ];
+
+    function renderKeyboard() {
+        KEDMANEE_LAYOUT.forEach((row, rowIndex) => {
+            const rowEl = document.getElementById(`kb-row-${rowIndex}`);
+            if (!rowEl) return;
+            rowEl.innerHTML = row.map(k => {
+                const ch = kbShiftActive ? k.sh : k.un;
+                const safe = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                return `<button type="button" class="kb-key" onmousedown="event.preventDefault()" onclick="kbInsert('${safe}')">${ch}</button>`;
+            }).join('');
+        });
+        const shiftBtn = document.getElementById('kb-shift-btn');
+        if (shiftBtn) shiftBtn.classList.toggle('active', kbShiftActive);
+    }
+
+    function toggleKbShift() {
+        kbShiftActive = !kbShiftActive;
+        renderKeyboard();
+    }
+
+    // Replier/déplier le clavier : utile sur PC pour voir le bas de l'écran
+    // une fois la saisie terminée, et sur mobile pour le masquer si un
+    // clavier thaï natif est déjà utilisé. Le choix est mémorisé.
+    const STORAGE_KEY_KB_COLLAPSED = 'thai_training_kb_collapsed_v1';
+    let kbCollapsed = false;
+
+    function applyKeyboardCollapseState() {
+        const body = document.getElementById('kb-body');
+        const btn = document.getElementById('kb-toggle-btn');
+        if (!body || !btn) return;
+        body.style.display = kbCollapsed ? 'none' : 'block';
+        btn.innerText = kbCollapsed ? '⌨️ Afficher le clavier ▲' : '⌨️ Masquer le clavier ▼';
+        document.body.style.paddingBottom = kbCollapsed ? '50px' : '230px';
+    }
+
+    function toggleKeyboardCollapse() {
+        kbCollapsed = !kbCollapsed;
+        applyKeyboardCollapseState();
+        try {
+            localStorage.setItem(STORAGE_KEY_KB_COLLAPSED, kbCollapsed ? '1' : '0');
+        } catch (e) { /* ignore */ }
+    }
+
+    function loadKeyboardCollapseState() {
+        try {
+            kbCollapsed = localStorage.getItem(STORAGE_KEY_KB_COLLAPSED) === '1';
+        } catch (e) {
+            kbCollapsed = false;
+        }
+        applyKeyboardCollapseState();
+    }
+
+    // ---- Romanisation (champ "rom" du JSON) ----
+    // Par défaut, la romanisation d'un mot reste cachée pendant que tu le
+    // cherches (l'exercice, c'est le rappel de l'écriture thaïe) et
+    // n'apparaît qu'une fois le mot trouvé ou dévoilé par un indice — pour
+    // confirmer la prononciation d'un mot nouveau sans te souffler la
+    // réponse à l'avance. La case à cocher "Toujours afficher" contourne ça
+    // pour qui préfère l'avoir sous les yeux en permanence ; le choix est
+    // mémorisé.
+    const STORAGE_KEY_ROM_ALWAYS = 'thai_training_rom_always_v1';
+    let romAlwaysEnabled = false;
+
+    function loadRomAlwaysSetting() {
+        try {
+            romAlwaysEnabled = localStorage.getItem(STORAGE_KEY_ROM_ALWAYS) === '1';
+        } catch (e) {
+            romAlwaysEnabled = false;
+        }
+        const checkbox = document.getElementById('rom-always-checkbox');
+        if (checkbox) checkbox.checked = romAlwaysEnabled;
+    }
+
+    function toggleRomAlways() {
+        const checkbox = document.getElementById('rom-always-checkbox');
+        romAlwaysEnabled = checkbox ? checkbox.checked : !romAlwaysEnabled;
+        try {
+            localStorage.setItem(STORAGE_KEY_ROM_ALWAYS, romAlwaysEnabled ? '1' : '0');
+        } catch (e) { /* ignore */ }
+        document.querySelectorAll('.rom-hint').forEach(el => {
+            el.style.display = (romAlwaysEnabled || el.dataset.revealed === 'true') ? 'inline' : 'none';
+        });
+    }
+
+    // Affiche la romanisation d'une ligne précise (mot trouvé ou dévoilé).
+    function revealRomanization(wordIndex) {
+        const el = document.querySelector(`.rom-hint[data-word-index="${wordIndex}"]`);
+        if (!el) return;
+        el.dataset.revealed = 'true';
+        el.style.display = 'inline';
+    }
+
+    function registerActiveInput(el) {
+        el.addEventListener('focus', () => { activeInputEl = el; });
+    }
+
+    function kbInsert(char) {
+        const el = activeInputEl;
+        if (!el || !el.isConnected) return;
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
+        const newValue = el.value.slice(0, start) + char + el.value.slice(end);
+        if (el.maxLength && el.maxLength > 0 && newValue.length > el.maxLength) return;
+        el.value = newValue;
+        const newPos = start + char.length;
+        el.focus();
+        el.setSelectionRange(newPos, newPos);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // ---- Clavier physique (comme branah.com/thai) ----
+    // La page écoute la TOUCHE PHYSIQUE pressée (event.code, ex: "KeyQ"),
+    // pas le caractère qu'elle produit — cet identifiant ne change jamais,
+    // quelle que soit la disposition configurée sur l'appareil. On bloque
+    // le caractère latin par défaut et on insère le caractère thaï
+    // correspondant à la même position sur un clavier Kedmanee, avec la
+    // même table que le clavier cliquable ci-dessus.
+    const KEDMANEE_PHYSICAL_CODES = [
+        ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'],
+        ['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight'],
+        ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],
+        ['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash']
+    ];
+
+    function buildPhysicalKeyMap() {
+        const map = {};
+        KEDMANEE_LAYOUT.forEach((row, rowIndex) => {
+            row.forEach((key, colIndex) => {
+                const code = KEDMANEE_PHYSICAL_CODES[rowIndex][colIndex];
+                if (code) map[code] = key;
+            });
+        });
+        return map;
+    }
+
+    const PHYSICAL_KEY_MAP = buildPhysicalKeyMap();
+
+    function isThaiTypableElement(el) {
+        if (!el) return false;
+        return (el.classList && el.classList.contains('grid-cell')) || el.id === 'freebuild-input' || el.id === 'phrase-attempt-input';
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return; // laisse passer les raccourcis (copier/coller, etc.)
+        if (!isThaiTypableElement(e.target)) return;
+        const mapping = PHYSICAL_KEY_MAP[e.code];
+        if (!mapping) return; // touche non mappée (Backspace, Entrée, flèches... déjà gérées ailleurs)
+
+        e.preventDefault();
+        const char = e.shiftKey ? mapping.sh : mapping.un;
+        const el = e.target;
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
+        const newValue = el.value.slice(0, start) + char + el.value.slice(end);
+        if (el.maxLength && el.maxLength > 0 && newValue.length > el.maxLength) return;
+        el.value = newValue;
+        const newPos = start + char.length;
+        el.setSelectionRange(newPos, newPos);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    function kbBackspace() {
+        const el = activeInputEl;
+        if (!el || !el.isConnected) return;
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
+        let newValue, newPos;
+        if (start !== end) {
+            newValue = el.value.slice(0, start) + el.value.slice(end);
+            newPos = start;
+        } else if (start > 0) {
+            newValue = el.value.slice(0, start - 1) + el.value.slice(start);
+            newPos = start - 1;
+        } else {
+            return;
+        }
+        el.value = newValue;
+        el.focus();
+        el.setSelectionRange(newPos, newPos);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function switchMode(mode) {
+        const isCrossword = mode === 'crossword';
+        const isFreebuild = mode === 'freebuild';
+        const isAlphabet = mode === 'alphabet';
+        const isPhrases = mode === 'phrases';
+
+        document.getElementById('crossword-panel').style.display = isCrossword ? 'block' : 'none';
+        document.getElementById('freebuild-panel').style.display = isFreebuild ? 'block' : 'none';
+        document.getElementById('alphabet-panel').style.display = isAlphabet ? 'block' : 'none';
+        document.getElementById('phrases-panel').style.display = isPhrases ? 'block' : 'none';
+        document.getElementById('tab-crossword').classList.toggle('active', isCrossword);
+        document.getElementById('tab-freebuild').classList.toggle('active', isFreebuild);
+        document.getElementById('tab-alphabet').classList.toggle('active', isAlphabet);
+        document.getElementById('tab-phrases').classList.toggle('active', isPhrases);
+
+        if (isFreebuild) {
+            if (fullLexiconData.length === 0) {
+                document.getElementById('freebuild-empty-msg').style.display = 'block';
+                document.getElementById('freebuild-content').style.display = 'none';
+            } else {
+                document.getElementById('freebuild-empty-msg').style.display = 'none';
+                document.getElementById('freebuild-content').style.display = 'block';
+                if (freebuildConsonants.length === 0) {
+                    newFreebuildRound();
+                }
+            }
+        }
+
+        if (isAlphabet && !alphabetInitialized) {
+            initAlphabetModule();
+        }
+
+        if (isPhrases && !phraseInitialized) {
+            initPhraseModule();
+        }
+    }
+
+    // Un caractère อ dans un motif de voyelle est un EMPLACEMENT pour
+    // n'importe quelle consonne (convention pédagogique thaïe habituelle),
+    // pas la lettre อ elle-même. On l'enlève pour ne garder que les signes
+    // propres au motif (ex: "เอือ" -> "เ" + "ือ").
+    function extractVowelSigns(pattern) {
+        return pattern.replace(/\u0E2D/g, '');
+    }
+
+    function pickRandomSubset(pool, count) {
+        const shuffled = [...pool].sort(() => 0.5 - Math.random());
+        return shuffled.slice(0, Math.min(count, pool.length)).sort();
+    }
+
+    function newFreebuildRound() {
+        freebuildConsonants = pickRandomSubset(DEFAULT_CONSONANTS_POOL, 14);
+        freebuildVowels = pickRandomSubset(DEFAULT_VOWELS_POOL, 8);
+        freebuildFound = [];
+
+        freebuildAllowedChars = new Set(freebuildConsonants);
+        freebuildVowels.forEach(v => {
+            extractVowelSigns(v).split('').forEach(ch => freebuildAllowedChars.add(ch));
+        });
+
+        renderFreebuildTiles();
+        renderFreebuildFound();
+        document.getElementById('freebuild-message').innerHTML = '';
+        saveFreebuildState();
+    }
+
+    function renderFreebuildTiles() {
+        document.getElementById('freebuild-consonants').innerHTML =
+            freebuildConsonants.map(c => `<span class="letter-tile">${c}</span>`).join('');
+        document.getElementById('freebuild-vowels').innerHTML =
+            freebuildVowels.map(v => `<span class="letter-tile vowel">${v}</span>`).join('');
+    }
+
+    function submitFreebuildWord() {
+        const input = document.getElementById('freebuild-input');
+        const raw = input.value.trim();
+        if (!raw) return;
+
+        const word = standardizeThai(raw);
+        const messageEl = document.getElementById('freebuild-message');
+
+        if (freebuildFound.some(f => f.thai === word)) {
+            messageEl.innerHTML = `<span style="color: var(--text-muted);">Déjà trouvé cette manche.</span>`;
+            input.value = '';
+            input.focus();
+            return;
+        }
+
+        // Vérifie que chaque caractère appartient au tirage
+        const chars = Array.from(word);
+        const badChar = chars.find(ch => !freebuildAllowedChars.has(ch));
+        if (badChar) {
+            messageEl.innerHTML = `<span style="color: var(--error);">'${badChar}' ne fait pas partie du tirage.</span>`;
+            return;
+        }
+
+        // Vérifie que le mot existe dans le lexique importé
+        const match = lexiconPool().find(item => standardizeThai(item.thai) === word);
+        if (!match) {
+            messageEl.innerHTML = `<span style="color: var(--error);">Mot non trouvé dans ton lexique importé (faute de frappe, ou pas dans ta liste ?).</span>`;
+            return;
+        }
+
+        freebuildFound.push({ thai: word, clue: match.clue });
+        messageEl.innerHTML = `<span style="color: var(--success);">✅ ${word} — ${match.clue}</span>`;
+        input.value = '';
+        input.focus();
+        renderFreebuildFound();
+        saveFreebuildState();
+    }
+
+    function renderFreebuildFound() {
+        document.getElementById('freebuild-score').innerText = `${freebuildFound.length} mot(s) trouvé(s) cette manche.`;
+        const listEl = document.getElementById('freebuild-found-list');
+        listEl.innerHTML = freebuildFound
+            .slice().reverse()
+            .map(f => `<div class="freebuild-found-item">${f.thai} — ${f.clue}</div>`)
+            .join('');
+    }
+
+    function saveFreebuildState() {
+        try {
+            localStorage.setItem(STORAGE_KEY_FREEBUILD_ROUND, JSON.stringify({ consonants: freebuildConsonants, vowels: freebuildVowels }));
+            localStorage.setItem(STORAGE_KEY_FREEBUILD_FOUND, JSON.stringify(freebuildFound));
+        } catch (e) { /* ignore */ }
+    }
+
+    function restoreFreebuildState() {
+        try {
+            const savedRound = localStorage.getItem(STORAGE_KEY_FREEBUILD_ROUND);
+            if (savedRound) {
+                const parsed = JSON.parse(savedRound);
+                freebuildConsonants = parsed.consonants || [];
+                freebuildVowels = parsed.vowels || [];
+                freebuildAllowedChars = new Set(freebuildConsonants);
+                freebuildVowels.forEach(v => {
+                    extractVowelSigns(v).split('').forEach(ch => freebuildAllowedChars.add(ch));
+                });
+            }
+            const savedFound = localStorage.getItem(STORAGE_KEY_FREEBUILD_FOUND);
+            freebuildFound = savedFound ? JSON.parse(savedFound) : [];
+        } catch (e) {
+            freebuildConsonants = [];
+            freebuildVowels = [];
+            freebuildFound = [];
+        }
+    }
+
+    // ==================== Module "Alphabet" (flashcards) ====================
+    // Même logique de répétition espacée que le reste de l'outil (voir
+    // LEVEL_INTERVALS un peu plus bas), mais appliquée carte par carte plutôt
+    // que par "manche" : alphabetCounter s'incrémente de 1 à chaque carte
+    // notée, et sert d'unité de temps pour savoir quand une carte redevient
+    // due. Consonnes ET voyelles partagent ce même moteur ; chaque lettre est
+    // suivie séparément pour chacun de ses volets (ex : nom / classe / son
+    // final pour une consonne), car on peut très bien connaître l'un sans se
+    // souvenir de l'autre.
+
+    const STORAGE_KEY_ALPHABET_STATS = 'thai_training_alphabet_stats_v1';
+    const STORAGE_KEY_ALPHABET_COUNTER = 'thai_training_alphabet_counter_v1';
+    const STORAGE_KEY_ALPHABET_TYPES = 'thai_training_alphabet_types_v2'; // v2 : maintenant par type de lettre
+    const STORAGE_KEY_ALPHABET_VIEW = 'thai_training_alphabet_view_v1';
+    const STORAGE_KEY_ALPHABET_LETTER_TYPE = 'thai_training_alphabet_lettertype_v1';
+
+    const ALPHABET_QTYPE_PROMPT = {
+        name: 'Quel est le nom complet de cette consonne (et sa signification) ?',
+        class: 'Quelle est la classe de cette consonne (basse / moyenne / haute) ?',
+        final: 'Si cette consonne est en position finale (ตัวสะกด), quel son fait-elle ?',
+        vname: 'Quel est le nom de cette voyelle (สระ) ?',
+        vlength: 'Cette voyelle est-elle courte ou longue ?'
+    };
+
+    const ALPHABET_TYPE_CHECKBOX_IDS = {
+        consonants: { name: 'alpha-type-name', class: 'alpha-type-class', final: 'alpha-type-final' },
+        vowels: { vname: 'alpha-vtype-name', vlength: 'alpha-vtype-length' }
+    };
+
+    const ALPHABET_DEFAULT_TYPES = {
+        consonants: ['name', 'class', 'final'],
+        vowels: ['vname', 'vlength']
+    };
+
+    function letterDataset(letterType) {
+        return letterType === 'vowels' ? VOWEL_DATA : ALPHABET_DATA;
+    }
+
+    function alphabetKey(letterType, char, qtype) {
+        return `${letterType}:${char}|${qtype}`;
+    }
+
+    function alphabetPool(letterType) {
+        letterType = letterType || alphabetLetterType;
+        const items = letterDataset(letterType).filter(c => !c.obsolete);
+        const activeTypes = alphabetActiveTypes[letterType] || ALPHABET_DEFAULT_TYPES[letterType];
+        const pool = [];
+        items.forEach(c => {
+            activeTypes.forEach(qtype => pool.push({ char: c.char, qtype }));
+        });
+        return pool;
+    }
+
+    function initAlphabetModule() {
+        alphabetInitialized = true;
+        loadAlphabetState();
+        syncAlphabetTypeCheckboxes();
+        switchLetterType(alphabetLetterType, true);
+        switchAlphabetView(alphabetView, true);
+        renderAlphabetReferenceTable();
+        updateAlphabetStatsDisplay();
+        pickNextAlphabetCard();
+    }
+
+    function switchLetterType(letterType, skipRerenderCard) {
+        alphabetLetterType = letterType;
+        const isConsonants = letterType === 'consonants';
+        document.getElementById('letter-type-tab-consonants').classList.toggle('active', isConsonants);
+        document.getElementById('letter-type-tab-vowels').classList.toggle('active', !isConsonants);
+        document.getElementById('alpha-filters-consonants').style.display = isConsonants ? 'flex' : 'none';
+        document.getElementById('alpha-filters-vowels').style.display = isConsonants ? 'none' : 'flex';
+        alphabetCurrentCard = null;
+        saveAlphabetState();
+        renderAlphabetReferenceTable();
+        updateAlphabetStatsDisplay();
+        if (!skipRerenderCard) pickNextAlphabetCard();
+    }
+
+    function switchAlphabetView(view, skipRerenderCard) {
+        alphabetView = view;
+        const isFlash = view === 'flashcards';
+        document.getElementById('alphabet-flashcards-view').style.display = isFlash ? 'block' : 'none';
+        document.getElementById('alphabet-reference-view').style.display = isFlash ? 'none' : 'block';
+        document.getElementById('alphabet-subtab-flashcards').classList.toggle('active', isFlash);
+        document.getElementById('alphabet-subtab-reference').classList.toggle('active', !isFlash);
+        saveAlphabetState();
+        if (isFlash && !skipRerenderCard && !alphabetCurrentCard) {
+            pickNextAlphabetCard();
+        }
+    }
+
+    function syncAlphabetTypeCheckboxes() {
+        Object.entries(ALPHABET_TYPE_CHECKBOX_IDS).forEach(([letterType, map]) => {
+            const active = alphabetActiveTypes[letterType] || ALPHABET_DEFAULT_TYPES[letterType];
+            Object.entries(map).forEach(([qtype, id]) => {
+                const el = document.getElementById(id);
+                if (el) el.checked = active.includes(qtype);
+            });
+        });
+    }
+
+    function onAlphabetTypeFilterChange() {
+        const map = ALPHABET_TYPE_CHECKBOX_IDS[alphabetLetterType];
+        const active = Object.entries(map)
+            .filter(([qtype, id]) => {
+                const el = document.getElementById(id);
+                return el && el.checked;
+            })
+            .map(([qtype]) => qtype);
+
+        if (active.length === 0) {
+            // Au moins un type doit rester actif, sinon plus rien à réviser.
+            alert("Garde au moins un type de question coché.");
+            syncAlphabetTypeCheckboxes();
+            return;
+        }
+
+        alphabetActiveTypes[alphabetLetterType] = active;
+        saveAlphabetState();
+        updateAlphabetStatsDisplay();
+        // Si la carte affichée ne correspond plus à un type actif, on en tire une nouvelle.
+        if (!alphabetCurrentCard || !active.includes(alphabetCurrentCard.qtype)) {
+            pickNextAlphabetCard();
+        }
+    }
+
+    function pickNextAlphabetCard() {
+        const pool = alphabetPool();
+        if (pool.length === 0) {
+            alphabetCurrentCard = null;
+            renderAlphabetCard();
+            return;
+        }
+
+        const due = [];
+        const notDue = [];
+        pool.forEach(combo => {
+            const stat = alphabetStats[alphabetKey(alphabetLetterType, combo.char, combo.qtype)];
+            if (!stat || stat.dueAt <= alphabetCounter) {
+                due.push({ combo, overdue: stat ? (alphabetCounter - stat.dueAt) : 999999 });
+            } else {
+                notDue.push({ combo, wait: stat.dueAt - alphabetCounter });
+            }
+        });
+
+        let candidates;
+        if (due.length > 0) {
+            due.sort((a, b) => (b.overdue - a.overdue) + (Math.random() - 0.5) * 2);
+            candidates = due;
+        } else {
+            notDue.sort((a, b) => a.wait - b.wait);
+            candidates = notDue.slice(0, Math.min(10, notDue.length));
+        }
+
+        // Évite de retirer exactement la même carte que la précédente quand
+        // d'autres choix existent.
+        let chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        if (candidates.length > 1 && alphabetCurrentCard &&
+            chosen.combo.char === alphabetCurrentCard.char && chosen.combo.qtype === alphabetCurrentCard.qtype) {
+            const others = candidates.filter(c => !(c.combo.char === alphabetCurrentCard.char && c.combo.qtype === alphabetCurrentCard.qtype));
+            if (others.length > 0) chosen = others[Math.floor(Math.random() * others.length)];
+        }
+
+        alphabetCurrentCard = chosen.combo;
+        alphabetAnswerRevealed = false;
+        renderAlphabetCard();
+    }
+
+    function renderAlphabetCard() {
+        const container = document.getElementById('alphabet-card-container');
+        if (!container) return;
+
+        if (!alphabetCurrentCard) {
+            container.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Coche au moins un type de question ci-dessus pour commencer.</div>`;
+            return;
+        }
+
+        const { char, qtype } = alphabetCurrentCard;
+        const data = letterDataset(alphabetLetterType).find(c => c.char === char);
+        const stat = alphabetStats[alphabetKey(alphabetLetterType, char, qtype)];
+        const levelBadge = !stat ? '🆕 nouveau' : (stat.level === 0 ? '🔁 à revoir' : `⭐ niveau ${stat.level}`);
+
+        let answerHtml = '';
+        if (alphabetAnswerRevealed) {
+            if (qtype === 'name') {
+                answerHtml = `
+                    <div class="flashcard-answer">
+                        <div>${data.char} ${data.acro} — <em>${data.translit}</em></div>
+                        <div class="fa-sub">Signification : ${data.meaning}</div>
+                    </div>`;
+            } else if (qtype === 'class') {
+                answerHtml = `
+                    <div class="flashcard-answer">
+                        <span class="class-badge ${data.cls}">${CLASS_LABELS[data.cls]}</span>
+                        <div class="fa-sub">${data.char} ${data.acro} (${data.translit})</div>
+                    </div>`;
+            } else if (qtype === 'final') {
+                const finalText = data.finalGroup === '—'
+                    ? "Jamais utilisée comme consonne finale."
+                    : `${data.finalGroup} — son « ${data.finalSound} »`;
+                answerHtml = `
+                    <div class="flashcard-answer">
+                        <div>${finalText}</div>
+                        <div class="fa-sub">${data.char} ${data.acro} (${data.translit})</div>
+                    </div>`;
+            } else if (qtype === 'vname') {
+                answerHtml = `
+                    <div class="flashcard-answer">
+                        <div>${data.name} — <em>${data.translit}</em></div>
+                        <div class="fa-sub">Son : ${data.ipa}</div>
+                    </div>`;
+            } else if (qtype === 'vlength') {
+                answerHtml = `
+                    <div class="flashcard-answer">
+                        <span class="class-badge ${data.length}">${LENGTH_LABELS[data.length]}</span>
+                        <div class="fa-sub">${data.name} (${data.translit}) — ${data.ipa}</div>
+                    </div>`;
+            }
+            answerHtml += `
+                <div class="flashcard-grade-buttons">
+                    <button class="btn-grade-bad" onclick="gradeAlphabetCard(false)">😞 Je ne savais pas</button>
+                    <button class="btn-grade-good" onclick="gradeAlphabetCard(true)">😊 Je savais</button>
+                </div>`;
+        } else {
+            answerHtml = `
+                <div class="flashcard-grade-buttons">
+                    <button class="btn-primary" onclick="revealAlphabetAnswer()">👁️ Afficher la réponse</button>
+                </div>`;
+        }
+
+        container.innerHTML = `
+            <div class="flashcard-box">
+                <div class="flashcard-char">${char}</div>
+                <div class="flashcard-prompt">${ALPHABET_QTYPE_PROMPT[qtype]} <span style="opacity:0.6;">(${levelBadge})</span></div>
+                ${answerHtml}
+            </div>`;
+    }
+
+    function revealAlphabetAnswer() {
+        alphabetAnswerRevealed = true;
+        renderAlphabetCard();
+    }
+
+    function gradeAlphabetCard(isCorrect) {
+        if (!alphabetCurrentCard) return;
+        const key = alphabetKey(alphabetLetterType, alphabetCurrentCard.char, alphabetCurrentCard.qtype);
+        const stat = alphabetStats[key] || { level: 0, dueAt: 0, seenCount: 0, correctCount: 0 };
+        stat.seenCount = (stat.seenCount || 0) + 1;
+
+        alphabetCounter++;
+
+        if (isCorrect) {
+            stat.correctCount = (stat.correctCount || 0) + 1;
+            stat.level = Math.min((stat.level || 0) + 1, LEVEL_INTERVALS.length - 1);
+            const baseInterval = LEVEL_INTERVALS[stat.level];
+            const jitter = Math.round(baseInterval * (Math.random() * 0.4 - 0.2));
+            stat.dueAt = alphabetCounter + Math.max(1, baseInterval + jitter);
+        } else {
+            stat.level = 0;
+            stat.dueAt = alphabetCounter; // redisponible dès la prochaine carte
+        }
+
+        alphabetStats[key] = stat;
+        saveAlphabetState();
+        updateAlphabetStatsDisplay();
+        pickNextAlphabetCard();
+    }
+
+    function updateAlphabetStatsDisplay() {
+        const el = document.getElementById('alphabet-stats');
+        if (!el) return;
+        const pool = alphabetPool();
+        let mastered = 0, inProgress = 0, toReview = 0, neverSeen = 0;
+        pool.forEach(combo => {
+            const stat = alphabetStats[alphabetKey(alphabetLetterType, combo.char, combo.qtype)];
+            if (!stat) { neverSeen++; return; }
+            if (stat.level >= 6) mastered++;
+            else if (stat.level === 0 && stat.seenCount > 0) toReview++;
+            else inProgress++;
+        });
+        el.innerText = `📊 Maîtrisés : ${mastered} · En cours : ${inProgress} · À revoir : ${toReview} · Jamais vus : ${neverSeen} (sur ${pool.length} cartes)`;
+    }
+
+    function resetAlphabetStats() {
+        // Ne réinitialise que le type de lettre actuellement affiché
+        // (consonnes ou voyelles), pas les deux d'un coup.
+        const prefix = `${alphabetLetterType}:`;
+        Object.keys(alphabetStats).forEach(key => {
+            if (key.startsWith(prefix)) delete alphabetStats[key];
+        });
+        saveAlphabetState();
+        updateAlphabetStatsDisplay();
+        pickNextAlphabetCard();
+    }
+
+    function renderAlphabetReferenceTable() {
+        const el = document.getElementById('alphabet-reference-table');
+        if (!el) return;
+
+        if (alphabetLetterType === 'vowels') {
+            const rows = VOWEL_DATA.map(v => `
+                <tr>
+                    <td class="ref-char">${v.char}</td>
+                    <td>${v.name} <span style="color: var(--text-muted);">(${v.translit})</span></td>
+                    <td>${v.ipa}</td>
+                    <td><span class="class-badge ${v.length}">${LENGTH_LABELS[v.length]}</span></td>
+                </tr>`).join('');
+
+            el.innerHTML = `
+                <table class="ref-table">
+                    <thead>
+                        <tr><th>Voyelle</th><th>Nom (สระ)</th><th>Son</th><th>Longueur</th></tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+            return;
+        }
+
+        const rows = ALPHABET_DATA.map(c => {
+            const finalText = c.finalGroup === '—' ? '—' : `${c.finalGroup} (${c.finalSound})`;
+            return `
+                <tr class="${c.obsolete ? 'obsolete' : ''}">
+                    <td class="ref-char">${c.char}</td>
+                    <td>${c.acro} <span style="color: var(--text-muted);">(${c.translit})</span>${c.obsolete ? ' <span style="color: var(--text-muted);">— obsolète</span>' : ''}</td>
+                    <td>${c.meaning}</td>
+                    <td><span class="class-badge ${c.cls}">${CLASS_LABELS[c.cls]}</span></td>
+                    <td>${finalText}</td>
+                </tr>`;
+        }).join('');
+
+        el.innerHTML = `
+            <table class="ref-table">
+                <thead>
+                    <tr><th>Lettre</th><th>Nom complet</th><th>Signification</th><th>Classe</th><th>Son final</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    function saveAlphabetState() {
+        try {
+            localStorage.setItem(STORAGE_KEY_ALPHABET_STATS, JSON.stringify(alphabetStats));
+            localStorage.setItem(STORAGE_KEY_ALPHABET_COUNTER, String(alphabetCounter));
+            localStorage.setItem(STORAGE_KEY_ALPHABET_TYPES, JSON.stringify(alphabetActiveTypes));
+            localStorage.setItem(STORAGE_KEY_ALPHABET_VIEW, alphabetView);
+            localStorage.setItem(STORAGE_KEY_ALPHABET_LETTER_TYPE, alphabetLetterType);
+        } catch (e) { /* ignore */ }
+    }
+
+    function loadAlphabetState() {
+        try {
+            const savedStats = localStorage.getItem(STORAGE_KEY_ALPHABET_STATS);
+            alphabetStats = savedStats ? JSON.parse(savedStats) : {};
+        } catch (e) {
+            alphabetStats = {};
+        }
+        try {
+            const savedCounter = localStorage.getItem(STORAGE_KEY_ALPHABET_COUNTER);
+            alphabetCounter = savedCounter ? parseInt(savedCounter, 10) || 0 : 0;
+        } catch (e) {
+            alphabetCounter = 0;
+        }
+        try {
+            const savedTypes = localStorage.getItem(STORAGE_KEY_ALPHABET_TYPES);
+            const parsed = savedTypes ? JSON.parse(savedTypes) : null;
+            alphabetActiveTypes = {
+                consonants: (parsed && Array.isArray(parsed.consonants) && parsed.consonants.length > 0) ? parsed.consonants : ALPHABET_DEFAULT_TYPES.consonants,
+                vowels: (parsed && Array.isArray(parsed.vowels) && parsed.vowels.length > 0) ? parsed.vowels : ALPHABET_DEFAULT_TYPES.vowels
+            };
+        } catch (e) {
+            alphabetActiveTypes = { consonants: ALPHABET_DEFAULT_TYPES.consonants.slice(), vowels: ALPHABET_DEFAULT_TYPES.vowels.slice() };
+        }
+        try {
+            const savedView = localStorage.getItem(STORAGE_KEY_ALPHABET_VIEW);
+            alphabetView = (savedView === 'reference') ? 'reference' : 'flashcards';
+        } catch (e) {
+            alphabetView = 'flashcards';
+        }
+        try {
+            const savedLetterType = localStorage.getItem(STORAGE_KEY_ALPHABET_LETTER_TYPE);
+            alphabetLetterType = (savedLetterType === 'vowels') ? 'vowels' : 'consonants';
+        } catch (e) {
+            alphabetLetterType = 'consonants';
+        }
+    }
+    // ================== Fin module "Alphabet" ==================
+
+    // ==================== Module "Phrases" (production libre) ====================
+    // Contrairement aux autres modes, ici on ne compare pas la saisie à une
+    // seule bonne réponse : il s'agit de production libre ("méthode des
+    // îlots"), donc c'est TOI qui juges si ta tentative était proche ou non
+    // de la traduction de référence affichée après coup — d'où l'auto-
+    // évaluation, comme pour les flashcards de l'alphabet. Même moteur de
+    // répétition espacée (carte par carte, LEVEL_INTERVALS) que le reste.
+
+    const STORAGE_KEY_PHRASE_STATS = 'thai_training_phrase_stats_v1';
+    const STORAGE_KEY_PHRASE_COUNTER = 'thai_training_phrase_counter_v1';
+    const STORAGE_KEY_PHRASE_CATEGORIES = 'thai_training_phrase_categories_v1';
+    const STORAGE_KEY_PHRASE_VIEW = 'thai_training_phrase_view_v1';
+
+
+    // ---- Phrases : banque intégrée + Expressions du lexique ----
+    function rebuildPhraseBank() {
+        const fromLex = lexiconPool()
+            .filter(it => it.cat === 'Expression' && it.clue && it.clue !== 'Définition absente')
+            .map(it => {
+                const extra = (it.sensLong && it.sensLong !== it.clue) ? it.sensLong : '';
+                return { id: 'lx_' + it.thai, cat: 'lexique', fr: it.clue, thai: it.thai, translit: it.rom || '', note: extra };
+            });
+        // Avec un filtre de thème/source actif, on ne garde que les phrases du lexique (les phrases intégrées n'ont ni thème ni source).
+        const noFilter = activeThemes.size === 0 && activeSources.size === 0;
+        PHRASE_BANK = (noFilter ? PHRASE_BANK_BUILTIN : []).concat(fromLex);
+        if (phraseInitialized) {
+            if (phraseActiveCategories && !phraseActiveCategories.includes('lexique') && !localStorage.getItem(STORAGE_KEY_PHRASE_LEX_SEEN)) {
+                phraseActiveCategories.push('lexique');
+            }
+            renderPhraseCategoryFilters();
+            renderPhraseReferenceTable();
+            updatePhraseStatsDisplay();
+            if (!phraseCurrentId || !PHRASE_BANK.some(p => p.id === phraseCurrentId) || !phrasePool().some(p => p.id === phraseCurrentId)) {
+                pickNextPhrase();
+            }
+        }
+    }
+    const STORAGE_KEY_PHRASE_LEX_SEEN = 'thai_training_phrase_lex_seen_v1';
+
+    // ---- Audio : dossier choisi par l'utilisateur (audio_thai) ----
+    // Les fichiers sont nommés d'après le texte thaï (mêmes règles que l'atelier).
+    let audioFileMap = new Map();
+    let audioCurrent = null;
+    let phraseDictation = false;
+
+    function audioNameFor(thai) {
+        return String(thai).replace(/\s+/g, ' ').trim().replace(/[\\/*?:"<>|]/g, '').slice(0, 100).normalize('NFC') + '.mp3';
+    }
+    function hasAudio(thai) { return audioFileMap.has(audioNameFor(thai)); }
+    function loadAudioFolder(event) {
+        audioFileMap = new Map();
+        Array.from(event.target.files || []).forEach(f => {
+            if (/\.mp3$/i.test(f.name)) audioFileMap.set(f.name.normalize('NFC'), f);
+        });
+        document.getElementById('audio-status').innerText = audioFileMap.size > 0
+            ? `🔊 ${audioFileMap.size} audios chargés`
+            : 'Aucun fichier mp3 trouvé dans ce dossier.';
+        if (phraseInitialized) renderPhraseCard();
+    }
+    function playThai(thai) {
+        const f = audioFileMap.get(audioNameFor(thai));
+        if (!f) return;
+        try {
+            if (audioCurrent) { audioCurrent.pause(); }
+            audioCurrent = new Audio(URL.createObjectURL(f));
+            audioCurrent.play();
+        } catch (e) { console.warn('Lecture audio impossible', e); }
+    }
+    function audioButton(thai) {
+        if (!hasAudio(thai)) return '';
+        return `<button type="button" onclick="playThai(this.dataset.thai)" data-thai="${esc(thai)}" style="padding: 4px 10px; margin-left: 6px;">🔊</button>`;
+    }
+    function onPhraseDictationChange(cb) {
+        phraseDictation = cb.checked;
+        renderPhraseCard();
+    }
+
+    function initPhraseModule() {
+        phraseInitialized = true;
+        loadPhraseState();
+        if (phraseActiveCategories && !phraseActiveCategories.includes('lexique') && !localStorage.getItem(STORAGE_KEY_PHRASE_LEX_SEEN)) {
+            phraseActiveCategories.push('lexique');
+        }
+        try { localStorage.setItem(STORAGE_KEY_PHRASE_LEX_SEEN, '1'); } catch (e) {}
+        rebuildPhraseBank();
+        renderPhraseCategoryFilters();
+        switchPhraseView(phraseView, true);
+        renderPhraseReferenceTable();
+        updatePhraseStatsDisplay();
+        pickNextPhrase();
+    }
+
+    function renderPhraseCategoryFilters() {
+        const el = document.getElementById('phrase-category-filters');
+        if (!el) return;
+        const cats = Object.keys(PHRASE_CATEGORY_LABELS);
+        el.innerHTML = cats.map(cat => `
+            <label><input type="checkbox" id="phrase-cat-${cat}" ${phraseActiveCategories.includes(cat) ? 'checked' : ''} onchange="onPhraseCategoryFilterChange()"> ${PHRASE_CATEGORY_LABELS[cat]}</label>
+        `).join('') + `<button onclick="if(confirm('Réinitialiser les niveaux de suivi des phrases ?')) resetPhraseStats();" style="background-color: var(--border-color); margin-left: auto;">🔄 Réinitialiser le suivi</button>`;
+    }
+
+    function onPhraseCategoryFilterChange() {
+        const cats = Object.keys(PHRASE_CATEGORY_LABELS);
+        const active = cats.filter(cat => {
+            const cb = document.getElementById(`phrase-cat-${cat}`);
+            return cb && cb.checked;
+        });
+        if (active.length === 0) {
+            alert("Garde au moins une catégorie cochée.");
+            renderPhraseCategoryFilters();
+            return;
+        }
+        phraseActiveCategories = active;
+        savePhraseState();
+        updatePhraseStatsDisplay();
+        const curP = PHRASE_BANK.find(p => p.id === phraseCurrentId);
+        if (!curP || !active.includes(curP.cat)) {
+            pickNextPhrase();
+        }
+    }
+
+    function switchPhraseView(view, skipRerenderCard) {
+        phraseView = view;
+        const isPractice = view === 'practice';
+        document.getElementById('phrase-practice-view').style.display = isPractice ? 'block' : 'none';
+        document.getElementById('phrase-reference-view').style.display = isPractice ? 'none' : 'block';
+        document.getElementById('phrase-subtab-practice').classList.toggle('active', isPractice);
+        document.getElementById('phrase-subtab-reference').classList.toggle('active', !isPractice);
+        savePhraseState();
+        if (isPractice && !skipRerenderCard && !phraseCurrentId) {
+            pickNextPhrase();
+        }
+    }
+
+    function phrasePool() {
+        return PHRASE_BANK.filter(p => phraseActiveCategories.includes(p.cat));
+    }
+
+    function pickNextPhrase() {
+        const pool = phrasePool();
+        if (pool.length === 0) {
+            phraseCurrentId = null;
+            renderPhraseCard();
+            return;
+        }
+
+        const due = [];
+        const notDue = [];
+        pool.forEach(p => {
+            const stat = phraseStats[p.id];
+            if (!stat || stat.dueAt <= phraseCounter) {
+                due.push({ p, overdue: stat ? (phraseCounter - stat.dueAt) : 999999 });
+            } else {
+                notDue.push({ p, wait: stat.dueAt - phraseCounter });
+            }
+        });
+
+        let candidates;
+        if (due.length > 0) {
+            due.sort((a, b) => (b.overdue - a.overdue) + (Math.random() - 0.5) * 2);
+            candidates = due;
+        } else {
+            notDue.sort((a, b) => a.wait - b.wait);
+            candidates = notDue.slice(0, Math.min(10, notDue.length));
+        }
+
+        let chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        if (candidates.length > 1 && phraseCurrentId && chosen.p.id === phraseCurrentId) {
+            const others = candidates.filter(c => c.p.id !== phraseCurrentId);
+            if (others.length > 0) chosen = others[Math.floor(Math.random() * others.length)];
+        }
+
+        phraseCurrentId = chosen.p.id;
+        phraseAnswerRevealed = false;
+        phraseLastAttempt = '';
+        renderPhraseCard();
+    }
+
+    function renderPhraseCard() {
+        const container = document.getElementById('phrase-card-container');
+        if (!container) return;
+
+        if (!phraseCurrentId) {
+            container.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Coche au moins une catégorie ci-dessus pour commencer.</div>`;
+            return;
+        }
+
+        const p = PHRASE_BANK.find(x => x.id === phraseCurrentId);
+        if (!p) { phraseCurrentId = null; pickNextPhrase(); return; }
+        const stat = phraseStats[p.id];
+        const dictation = phraseDictation && hasAudio(p.thai);
+        const levelBadge = !stat ? '🆕 nouveau' : (stat.level === 0 ? '🔁 à revoir' : `⭐ niveau ${stat.level}`);
+
+        let bodyHtml;
+        if (phraseAnswerRevealed) {
+            bodyHtml = `
+                <div class="flashcard-answer" style="text-align: left;">
+                    <div class="fa-sub">Ta tentative :</div>
+                    <div style="margin-bottom: 10px;">${phraseLastAttempt ? phraseLastAttempt.replace(/</g, '&lt;') : '<em>(rien écrit)</em>'}</div>
+                    <div class="fa-sub">Traduction de référence (une formulation possible parmi d'autres) :</div>
+                    <div style="font-size: 1.15rem; margin-bottom: 4px;">${p.thai} — <em>${p.translit}</em>${audioButton(p.thai)}</div>
+                    ${dictation ? `<div class="fa-sub">Sens : ${p.fr}</div>` : ''}
+                    ${p.note ? `<div class="fa-sub">${p.note}</div>` : ''}
+                </div>
+                <div class="flashcard-grade-buttons">
+                    <button class="btn-grade-bad" onclick="gradePhrase(false)">😞 Loin du compte</button>
+                    <button class="btn-grade-good" onclick="gradePhrase(true)">😊 Proche / bon</button>
+                </div>`;
+        } else {
+            bodyHtml = `
+                <textarea id="phrase-attempt-input" rows="2" style="width: 100%; box-sizing: border-box; padding: 10px; font-size: 1.1rem; border-radius: 6px; border: 2px solid var(--border-color); background-color: #ffffff; color: #000000; resize: vertical;" placeholder="พิมพ์คำตอบของคุณที่นี่..."></textarea>
+                <div class="flashcard-grade-buttons">
+                    <button class="btn-primary" onclick="revealPhraseAnswer()">👁️ Afficher la correction</button>
+                </div>`;
+        }
+
+        container.innerHTML = `
+            <div class="flashcard-box" style="text-align: center;">
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px;">${PHRASE_CATEGORY_LABELS[p.cat]} · <span style="opacity:0.8;">${levelBadge}</span></div>
+                <div style="font-size: 1.3rem; font-weight: 600; margin-bottom: 15px;">${dictation ? `🎧 Écoute puis écris en thaï ${audioButton(p.thai)}` : `« ${p.fr} »`}</div>
+                ${bodyHtml}
+            </div>`;
+
+        if (dictation && !phraseAnswerRevealed) { playThai(p.thai); }
+        if (!phraseAnswerRevealed) {
+            const textarea = document.getElementById('phrase-attempt-input');
+            if (textarea) {
+                registerActiveInput(textarea);
+                textarea.focus();
+            }
+        }
+    }
+
+    function revealPhraseAnswer() {
+        const textarea = document.getElementById('phrase-attempt-input');
+        phraseLastAttempt = textarea ? textarea.value : '';
+        phraseAnswerRevealed = true;
+        renderPhraseCard();
+    }
+
+    function gradePhrase(isCorrect) {
+        if (!phraseCurrentId) return;
+        const stat = phraseStats[phraseCurrentId] || { level: 0, dueAt: 0, seenCount: 0, correctCount: 0 };
+        stat.seenCount = (stat.seenCount || 0) + 1;
+
+        phraseCounter++;
+
+        if (isCorrect) {
+            stat.correctCount = (stat.correctCount || 0) + 1;
+            stat.level = Math.min((stat.level || 0) + 1, LEVEL_INTERVALS.length - 1);
+            const baseInterval = LEVEL_INTERVALS[stat.level];
+            const jitter = Math.round(baseInterval * (Math.random() * 0.4 - 0.2));
+            stat.dueAt = phraseCounter + Math.max(1, baseInterval + jitter);
+        } else {
+            stat.level = 0;
+            stat.dueAt = phraseCounter;
+        }
+
+        phraseStats[phraseCurrentId] = stat;
+        savePhraseState();
+        updatePhraseStatsDisplay();
+        pickNextPhrase();
+    }
+
+    function updatePhraseStatsDisplay() {
+        const el = document.getElementById('phrase-stats');
+        if (!el) return;
+        const pool = phrasePool();
+        let mastered = 0, inProgress = 0, toReview = 0, neverSeen = 0;
+        pool.forEach(p => {
+            const stat = phraseStats[p.id];
+            if (!stat) { neverSeen++; return; }
+            if (stat.level >= 6) mastered++;
+            else if (stat.level === 0 && stat.seenCount > 0) toReview++;
+            else inProgress++;
+        });
+        el.innerText = `📊 Maîtrisées : ${mastered} · En cours : ${inProgress} · À revoir : ${toReview} · Jamais vues : ${neverSeen} (sur ${pool.length} phrases)`;
+    }
+
+    function resetPhraseStats() {
+        phraseStats = {};
+        phraseCounter = 0;
+        try {
+            localStorage.removeItem(STORAGE_KEY_PHRASE_STATS);
+            localStorage.removeItem(STORAGE_KEY_PHRASE_COUNTER);
+        } catch (e) { /* ignore */ }
+        updatePhraseStatsDisplay();
+        pickNextPhrase();
+    }
+
+    function renderPhraseReferenceTable() {
+        const el = document.getElementById('phrase-reference-table');
+        if (!el) return;
+        const rows = PHRASE_BANK.map(p => `
+            <tr>
+                <td>${p.fr}</td>
+                <td class="ref-char" style="font-size: 1rem;">${p.thai}</td>
+                <td>${p.translit}</td>
+                <td>${PHRASE_CATEGORY_LABELS[p.cat]}</td>
+            </tr>`).join('');
+
+        el.innerHTML = `
+            <table class="ref-table">
+                <thead>
+                    <tr><th>Français</th><th>Thaï</th><th>Romanisation</th><th>Catégorie</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    function savePhraseState() {
+        try {
+            localStorage.setItem(STORAGE_KEY_PHRASE_STATS, JSON.stringify(phraseStats));
+            localStorage.setItem(STORAGE_KEY_PHRASE_COUNTER, String(phraseCounter));
+            localStorage.setItem(STORAGE_KEY_PHRASE_CATEGORIES, JSON.stringify(phraseActiveCategories));
+            localStorage.setItem(STORAGE_KEY_PHRASE_VIEW, phraseView);
+        } catch (e) { /* ignore */ }
+    }
+
+    function loadPhraseState() {
+        try {
+            const savedStats = localStorage.getItem(STORAGE_KEY_PHRASE_STATS);
+            phraseStats = savedStats ? JSON.parse(savedStats) : {};
+        } catch (e) {
+            phraseStats = {};
+        }
+        try {
+            const savedCounter = localStorage.getItem(STORAGE_KEY_PHRASE_COUNTER);
+            phraseCounter = savedCounter ? parseInt(savedCounter, 10) || 0 : 0;
+        } catch (e) {
+            phraseCounter = 0;
+        }
+        try {
+            const savedCats = localStorage.getItem(STORAGE_KEY_PHRASE_CATEGORIES);
+            const parsed = savedCats ? JSON.parse(savedCats) : null;
+            phraseActiveCategories = (Array.isArray(parsed) && parsed.length > 0) ? parsed : Object.keys(PHRASE_CATEGORY_LABELS);
+        } catch (e) {
+            phraseActiveCategories = Object.keys(PHRASE_CATEGORY_LABELS);
+        }
+        try {
+            const savedView = localStorage.getItem(STORAGE_KEY_PHRASE_VIEW);
+            phraseView = (savedView === 'reference') ? 'reference' : 'practice';
+        } catch (e) {
+            phraseView = 'practice';
+        }
+    }
+    // ================== Fin module "Phrases" ==================
+
+    // Intervalles (en nombre de "manches", pas en jours : cet outil est pensé
+    // pour des sessions de plusieurs heures d'affilée) avant qu'un mot réussi
+    // ne revienne. index = niveau atteint après une réussite.
+    // Le dernier palier (250) n'est volontairement pas "infini" : même un mot
+    // bien acquis s'affaiblit lentement sans aucune sollicitation, donc on
+    // garde toujours un rappel d'entretien, juste très espacé, plutôt que de
+    // le retirer complètement de la rotation.
+    const LEVEL_INTERVALS = [0, 3, 7, 15, 30, 60, 120, 250];
+
+    // Identifiant stable d'un mot (indépendant de l'ordre d'import), basé
+    // UNIQUEMENT sur le thaï (pas sur la définition). Un même mot thaï peut
+    // apparaître avec des définitions légèrement différentes selon le
+    // fichier de cours d'origine (ex: "fini" vs "épuisé" pour หมด) ; si on
+    // suivait par thaï+définition, réussir une variante ne mettait pas les
+    // autres en pause, donnant l'impression que le mot "revenait toujours".
+    // On regroupe donc par thaï seul (voir deduplicateLexicon), et le
+    // suivi devient cohérent quelle que soit la fiche d'origine.
+    function wordKey(item) {
+        return item.thai;
+    }
+
+
+    // ---- Indice court + "Détails" ----
+    // L'indice affiché est raccourci (première partie du sens, sans mot thaï,
+    // qui pourraient donner la réponse). Le sens complet reste accessible
+    // avec le bouton "Détails".
+    function shortenClue(raw) {
+        let s = String(raw == null ? '' : raw).trim();
+        if (!s || s === 'Définition absente') return s;
+        s = s.replace(/^\s*\d+\)\s*[^:]{0,40}:\s*/, '');
+        s = s.replace(/\([^)]*[\u0E00-\u0E7F][^)]*\)/g, ' ');
+        const m = s.match(/[^.]\.(\s|$)/);
+        if (m) s = s.slice(0, m.index + 1);
+        s = s.replace(/\s+(?:Ex\.|Exemple)\s*:.*$/i, '');
+        s = s.replace(/\s+[(:;—–]\s?.*$/, '');
+        s = s.replace(/[\u0E00-\u0E7F][\u0E00-\u0E7F\s\u2026]*/g, ' ').replace(/\s+/g, ' ').replace(/[\s,;:\/-]+$/, '').trim();
+        if (!s) return '(voir détails)';
+        if (s.length > 50) {
+            const cut = s.slice(0, 50);
+            const sp = cut.lastIndexOf(' ');
+            s = (sp > 20 ? cut.slice(0, sp) : cut) + '\u2026';
+        }
+        return s;
+    }
+
+    function buildDetail(item, note) {
+        const parts = [];
+        if (typeof item.sens === 'string' && item.sens.trim()) parts.push(item.sens.trim());
+        let n = String(note || '');
+        n = n.replace(/Source\s*:[^.]*(?:\.\s|\.$|$)/g, ' ')
+             .replace(/Proposé, non validé par le prof\.?/g, ' ')
+             .replace(/Romanisation[^.]*\./g, ' ')
+             .replace(/\s+/g, ' ').trim();
+        if (n) parts.push(n);
+        if (typeof item.ex === 'string' && item.ex.trim()) parts.push('Ex. : ' + item.ex.trim());
+        return parts.join(' — ');
+    }
+
+    function detailTextFor(item) {
+        const short = shortenClue(item.clue);
+        const full = (item.detail && item.detail.trim()) ? item.detail.trim() : String(item.clue || '');
+        return (full && full !== short && full !== 'Définition absente') ? full : '';
+    }
+
+    // Fusionne les entrées qui partagent le même mot thaï (venant de
+    // plusieurs fichiers/leçons), en combinant leurs définitions distinctes.
+    function deduplicateLexicon(data) {
+        const map = new Map();
+        data.forEach(item => {
+            const key = item.thai;
+            if (!map.has(key)) {
+                map.set(key, { thai: item.thai, clue: item.clue, id: item.id, rom: item.rom || "",
+                               themes: (item.themes || []).slice(), sources: (item.sources || []).slice(), cat: item.cat || "",
+                               sensLong: item.sensLong || "", noteLex: item.noteLex || "", detail: item.detail || "" });
+                return;
+            }
+            const existing = map.get(key);
+            existing.themes = uniqueMerge(existing.themes, item.themes);
+            existing.sources = uniqueMerge(existing.sources, item.sources);
+            if (!existing.cat && item.cat) existing.cat = item.cat;
+            if (!existing.detail && item.detail) existing.detail = item.detail;
+            if (item.clue && item.clue !== 'Définition absente' && item.clue !== existing.clue) {
+                const parts = existing.clue === 'Définition absente' ? [] : existing.clue.split(' / ');
+                if (!parts.includes(item.clue) && parts.length < 4) {
+                    parts.push(item.clue);
+                    existing.clue = parts.join(' / ');
+                }
+            }
+            // Garde la première romanisation trouvée pour ce mot ; ne
+            // l'écrase pas si une entrée suivante n'en a pas.
+            if (!existing.rom && item.rom) {
+                existing.rom = item.rom;
+            }
+        });
+        return Array.from(map.values());
+    }
+
+    const STORAGE_KEY_IGNORED_SUSPICIOUS = 'thai_training_ignored_suspicious_v1';
+    let ignoredSuspicious = new Set();
+
+    function loadIgnoredSuspicious() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_IGNORED_SUSPICIOUS);
+            ignoredSuspicious = new Set(saved ? JSON.parse(saved) : []);
+        } catch (e) {
+            ignoredSuspicious = new Set();
+        }
+    }
+
+    function saveIgnoredSuspicious() {
+        try {
+            localStorage.setItem(STORAGE_KEY_IGNORED_SUSPICIOUS, JSON.stringify(Array.from(ignoredSuspicious)));
+        } catch (e) { /* ignore */ }
+    }
+
+    // Marque une entrée comme légitime (ex: une vraie expression à deux mots
+    // comme พอๆ กัน) pour qu'elle ne réapparaisse plus dans les contrôles
+    // suivants.
+    function ignoreSuspiciousEntry(thai) {
+        ignoredSuspicious.add(thai);
+        saveIgnoredSuspicious();
+        // Rafraîchit les deux rapports (le mot peut avoir été signalé par
+        // l'un, l'autre, ou les deux).
+        if (document.getElementById('quality-report').innerHTML) {
+            renderSuspiciousReport(detectSuspiciousEntries(fullLexiconData));
+        }
+        if (document.getElementById('example-check-report').innerHTML) {
+            renderExampleMismatchReport(detectExampleMismatches(fullLexiconData));
+        }
+    }
+
+    // Repère les entrées suspectes (probables erreurs de numérisation/saisie
+    // dans les fichiers sources) : un espace au milieu d'un mot thaï, ou des
+    // lettres latines/chiffres mélangés dedans. On ne devine pas la bonne
+    // orthographe (impossible sans dictionnaire), on se contente de signaler
+    // pour que l'utilisateur puisse corriger le JSON source lui-même.
+    function detectSuspiciousEntries(data) {
+        const suspicious = [];
+        data.forEach(item => {
+            const thai = item.thai || '';
+            if (ignoredSuspicious.has(thai)) return;
+            const hasSpace = /\s/.test(thai);
+            const hasLatinOrDigit = /[a-zA-Z0-9]/.test(thai);
+            if (hasSpace || hasLatinOrDigit) {
+                suspicious.push({
+                    thai: thai,
+                    clue: item.clue,
+                    reason: hasSpace ? 'espace au milieu du mot' : 'caractère latin/chiffre mélangé'
+                });
+            }
+        });
+        return suspicious;
+    }
+
+    function renderSuspiciousReport(suspicious) {
+        const el = document.getElementById('quality-report');
+        if (!el) return;
+
+        if (suspicious.length === 0) {
+            el.innerHTML = `<div style="font-size: 0.85rem; color: var(--success); margin-top: 10px;">✅ Aucune anomalie détectée (espace ou caractère latin/chiffre) dans le mot thaï des ${fullLexiconData.length} entrées.</div>`;
+            return;
+        }
+
+        const shown = suspicious.slice(0, 40);
+        const lines = shown.map(s => {
+            const safeThai = s.thai.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `• ${s.thai || '(vide)'} — ${s.clue} <span style="color: var(--text-muted);">(${s.reason})</span> <button onclick="ignoreSuspiciousEntry('${safeThai}')" style="font-size: 0.7rem; padding: 2px 6px; margin-left: 6px; background-color: var(--border-color); vertical-align: middle;">✓ Mot correct, ignorer</button>`;
+        });
+        const more = suspicious.length > shown.length
+            ? `<br>… et ${suspicious.length - shown.length} de plus.`
+            : '';
+        el.innerHTML = `<div class="error-message" style="margin-top: 10px;">⚠️ ${suspicious.length} entrée(s) à vérifier dans tes fichiers sources (probable erreur de saisie/numérisation) :<br>${lines.join('<br>')}${more}</div>`;
+    }
+
+    function checkLexiconQuality() {
+        if (fullLexiconData.length === 0) {
+            document.getElementById('quality-report').innerHTML =
+                `<div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 10px;">Importe d'abord un lexique.</div>`;
+            return;
+        }
+        renderSuspiciousReport(detectSuspiciousEntries(fullLexiconData));
+    }
+
+    // Second contrôle, complémentaire du premier : compare le mot thaï à sa
+    // phrase d'exemple ("ex"). Si les lettres ne correspondent pas telles
+    // quelles mais que les mêmes lettres réarrangées apparaissent dans
+    // l'exemple, c'est un signal fort d'erreur de saisie/OCR — même sans
+    // espace ni caractère latin (donc invisible pour le premier contrôle).
+    // Ce n'est qu'une SUGGESTION : plusieurs candidats peuvent apparaître
+    // (une même liste de lettres peut former plusieurs fenêtres dans
+    // l'exemple), donc toujours vérifier avant de corriger.
+    function thaiOnly(str) {
+        return (str || '').replace(/[^\u0E00-\u0E7F]/g, '');
+    }
+
+    function detectExampleMismatches(data) {
+        const flagged = [];
+        data.forEach(item => {
+            const thai = item.thai || '';
+            const ex = item.ex || '';
+            if (ignoredSuspicious.has(thai)) return;
+
+            const compactThai = thaiOnly(thai).replace(/\s/g, '');
+            if (!compactThai || !ex) return;
+
+            const exThaiOnly = thaiOnly(ex);
+            if (exThaiOnly.includes(compactThai)) return; // cohérent, rien à signaler
+
+            const n = compactThai.length;
+            const targetMultiset = compactThai.split('').sort().join('');
+            const candidates = [];
+            for (let i = 0; i <= exThaiOnly.length - n; i++) {
+                const window = exThaiOnly.slice(i, i + n);
+                if (window !== compactThai && window.split('').sort().join('') === targetMultiset) {
+                    if (!candidates.includes(window)) candidates.push(window);
+                }
+            }
+            if (candidates.length > 0) {
+                flagged.push({ thai, clue: item.clue, candidates, ex });
+            }
+        });
+        return flagged;
+    }
+
+    function renderExampleMismatchReport(flagged) {
+        const el = document.getElementById('example-check-report');
+        if (!el) return;
+
+        if (flagged.length === 0) {
+            el.innerHTML = `<div style="font-size: 0.85rem; color: var(--success); margin-top: 10px;">✅ Aucune incohérence thaï/exemple détectée.</div>`;
+            return;
+        }
+
+        const shown = flagged.slice(0, 40);
+        const lines = shown.map(f => {
+            const safeThai = f.thai.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const candidateText = f.candidates.map(c => `<b>${c}</b>`).join(' ou ');
+            return `• ${f.thai} — ${f.clue} <span style="color: var(--text-muted);">(exemple : ${f.ex})</span><br>&nbsp;&nbsp;↳ suggestion : ${candidateText} <button onclick="ignoreSuspiciousEntry('${safeThai}')" style="font-size: 0.7rem; padding: 2px 6px; margin-left: 6px; background-color: var(--border-color);">✓ Mot correct, ignorer</button>`;
+        });
+        const more = flagged.length > shown.length
+            ? `<br>… et ${flagged.length - shown.length} de plus.`
+            : '';
+        el.innerHTML = `<div class="error-message" style="margin-top: 10px;">🔎 ${flagged.length} incohérence(s) thaï/exemple à vérifier (suggestion, pas une certitude) :<br>${lines.join('<br>')}${more}</div>`;
+    }
+
+    function checkLexiconExamples() {
+        if (fullLexiconData.length === 0) {
+            document.getElementById('example-check-report').innerHTML =
+                `<div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 10px;">Importe d'abord un lexique.</div>`;
+            return;
+        }
+        renderExampleMismatchReport(detectExampleMismatches(fullLexiconData));
+    }
+
+    // Normalise et unifie les variations Unicode du thaï.
+    // Point clé : ำ (SARA AM, U+0E33) n'a PAS de décomposition canonique Unicode,
+    // donc .normalize('NFC') seul ne suffit pas. Certains claviers/polices produisent
+    // ำ sous forme décomposée : NIKHAHIT (U+0E4D) + SARA AA (U+0E32), dans un ordre
+    // ou dans l'autre. On la recompose explicitement ici.
+    function standardizeThai(str) {
+        if (!str) return "";
+        return str
+            .normalize('NFC')
+            .replace(/\u0E4D\u0E32/g, '\u0E33')
+            .replace(/\u0E32\u0E4D/g, '\u0E33')
+            .trim();
+    }
+
+    // Découpage en "cases" = clusters graphémiques visuels thaïs.
+    // Utilise Intl.Segmenter (respecte les règles Unicode UAX#29) quand disponible,
+    // avec un repli manuel pour les très vieux navigateurs.
+    // Note : ำ (SARA AM) N'EST PAS un signe combinant au sens Unicode (contrairement
+    // aux signes de ton ou aux voyelles hautes/basses) : il forme sa PROPRE case,
+    // ce qui correspond à la façon dont il est effectivement écrit/tapé.
+    function splitThaiGraphemes(str) {
+        const cleaned = standardizeThai(str);
+
+        if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+            try {
+                const segmenter = new Intl.Segmenter('th', { granularity: 'grapheme' });
+                return Array.from(segmenter.segment(cleaned), s => s.segment);
+            } catch (e) {
+                // en cas d'échec inattendu, on retombe sur la méthode manuelle ci-dessous
+            }
+        }
+
+        const chars = Array.from(cleaned);
+        const result = [];
+        for (let i = 0; i < chars.length; i++) {
+            const char = chars[i];
+            const isCombining = /^[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]$/.test(char);
+
+            if (isCombining && result.length > 0) {
+                result[result.length - 1] += char;
+            } else {
+                result.push(char);
+            }
+        }
+        return result;
+    }
+
+    function loadMultipleLexicons(event) {
+        const files = event.target.files;
+        if (!files || files.length === 0) return;
+
+        fullLexiconData = [];
+        let filesProcessed = 0;
+        let errorMessages = [];
+
+        document.getElementById('error-container').innerHTML = '';
+
+        Array.from(files).forEach((file, fileIndex) => {
+            const reader = new FileReader();
+
+            reader.onerror = function() {
+                errorMessages.push(`Impossible de lire le fichier : ${file.name}`);
+                checkCompletion(files.length, ++filesProcessed, errorMessages);
+            };
+
+            reader.onload = function(e) {
+                try {
+                    const rawData = JSON.parse(e.target.result);
+                    const extracted = parseUniversalJson(rawData, fileIndex);
+
+                    if (extracted.length > 0) {
+                        fullLexiconData = fullLexiconData.concat(extracted);
+                    } else {
+                        errorMessages.push(`Le fichier "${file.name}" ne contient aucun mot exploitable.`);
+                    }
+                } catch (error) {
+                    errorMessages.push(`Erreur de syntaxe JSON dans "${file.name}" : ${error.message}`);
+                }
+
+                checkCompletion(files.length, ++filesProcessed, errorMessages);
+            };
+
+            reader.readAsText(file);
+        });
+    }
+
+
+
+    // ---- Sauvegarde / restauration générale ----
+    // Tout ce que l'outil garde dans le navigateur (lexique, progression des
+    // mots, phrases, alphabet, filtres, réglages, session en cours) est
+    // écrit dans un seul fichier .js (du JSON), et peut être remis tel quel.
+    const BACKUP_PREFIX = 'thai_training_';
+
+    function exportAllData() {
+        const data = {};
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith(BACKUP_PREFIX)) data[k] = localStorage.getItem(k);
+            }
+        } catch (e) {
+            alert("Impossible de lire les données du navigateur : " + e.message);
+            return;
+        }
+        const n = Object.keys(data).length;
+        if (n === 0) { alert("Rien à sauvegarder pour l'instant."); return; }
+        const d = new Date();
+        const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const payload = { app: 'entrainement-thai-multi-lexique', format: 1, exportedAt: d.toISOString(), data: data };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/javascript' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `entrainement-thai_sauvegarde_${stamp}.js`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        document.getElementById('backup-status').innerText = `💾 Sauvegarde créée (${n} blocs de données) : ${a.download}`;
+    }
+
+    function importAllData(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            let payload;
+            try { payload = JSON.parse(e.target.result); }
+            catch (err) { alert("Ce fichier n'est pas une sauvegarde valide : " + err.message); return; }
+            if (!payload || payload.app !== 'entrainement-thai-multi-lexique' || !payload.data || typeof payload.data !== 'object') {
+                alert("Ce fichier n'est pas une sauvegarde de cet outil.");
+                return;
+            }
+            const keys = Object.keys(payload.data).filter(k => k.startsWith(BACKUP_PREFIX));
+            if (keys.length === 0) { alert("La sauvegarde est vide."); return; }
+            if (!confirm(`Restaurer la sauvegarde du ${payload.exportedAt ? payload.exportedAt.slice(0, 10) : '?'} ? Elle remplace le lexique, la progression et les réglages actuels.`)) return;
+            try {
+                const old = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith(BACKUP_PREFIX)) old.push(k);
+                }
+                old.forEach(k => localStorage.removeItem(k));
+                keys.forEach(k => localStorage.setItem(k, String(payload.data[k])));
+            } catch (err) {
+                alert("Restauration impossible : " + err.message);
+                return;
+            }
+            location.reload();
+        };
+        reader.onerror = function() { alert("Impossible de lire ce fichier."); };
+        reader.readAsText(file);
+    }
+
+    // ---- Thèmes et sources (filtres) ----
+    // Un mot peut avoir plusieurs thèmes et plusieurs sources. Le thème vient
+    // du champ "theme" du lexique ; la source est lue dans la note
+    // ("Source : KODTHAI, Thai Listening Practice EP.9 (Beginner).").
+    const NO_THEME = '(sans thème)';
+    const NO_SOURCE = '(sans source)';
+    const STORAGE_KEY_FILTERS = 'thai_training_filters_v1';
+    let activeThemes = new Set();   // vide = pas de filtre
+    let activeSources = new Set();
+
+    function cleanSource(raw) {
+        let t = String(raw).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+        t = t.replace(/^([^,]+),\s*Thai Listening Practice\s*/i, '$1 · ');
+        t = t.replace(/^([^,·]+),\s*/, '$1 · ');
+        return t.trim();
+    }
+
+    function extractMeta(item) {
+        const themes = [];
+        const sources = [];
+        let cat = '';
+        if (item && typeof item === 'object') {
+            const th = typeof item.theme === 'string' ? item.theme.trim() : (typeof item.sujet === 'string' ? item.sujet.trim() : '');
+            if (th) themes.push(th);
+            if (Array.isArray(item.tags)) item.tags.forEach(x => { if (typeof x === 'string' && x.trim()) themes.push(x.trim()); });
+            if (typeof item.cat === 'string') cat = item.cat.trim();
+            else if (typeof item.categorie === 'string') cat = item.categorie.trim();
+            const note = typeof item.note === 'string' ? item.note : (typeof item.notes === 'string' ? item.notes : '');
+            // Un mot peut avoir plusieurs "Source :" (ex. KODTHAI + un cours).
+            const re = /Source\s*:\s*(.+?)(?:\.\s|\.$|$)/g;
+            let m;
+            while ((m = re.exec(note)) !== null) {
+                const src = cleanSource(m[1]);
+                if (src) {
+                    if (!sources.includes(src)) sources.push(src);
+                    const parent = src.split(' · ')[0];
+                    if (parent && parent !== src && !sources.includes(parent)) sources.push(parent);
+                }
+                if (m[0] === '') re.lastIndex++;
+            }
+        }
+        return { themes, sources, cat };
+    }
+
+    function uniqueMerge(a, b) {
+        const out = Array.isArray(a) ? a.slice() : [];
+        (b || []).forEach(x => { if (!out.includes(x)) out.push(x); });
+        return out;
+    }
+
+    function itemThemes(item) { return (item.themes && item.themes.length) ? item.themes : [NO_THEME]; }
+    function itemSources(item) { return (item.sources && item.sources.length) ? item.sources : [NO_SOURCE]; }
+
+    function passesFilters(item) {
+        if (activeThemes.size > 0 && !itemThemes(item).some(t => activeThemes.has(t))) return false;
+        if (activeSources.size > 0 && !itemSources(item).some(t => activeSources.has(t))) return false;
+        return true;
+    }
+
+    // Le lexique tel que les exercices le voient (après filtres).
+    function lexiconPool() {
+        if (activeThemes.size === 0 && activeSources.size === 0) return fullLexiconData;
+        return fullLexiconData.filter(passesFilters);
+    }
+
+    function saveFilters() {
+        try {
+            localStorage.setItem(STORAGE_KEY_FILTERS, JSON.stringify({ themes: Array.from(activeThemes), sources: Array.from(activeSources) }));
+        } catch (e) {}
+    }
+    function loadFilters() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_FILTERS);
+            if (!raw) return;
+            const o = JSON.parse(raw);
+            activeThemes = new Set(o.themes || []);
+            activeSources = new Set(o.sources || []);
+        } catch (e) {}
+    }
+
+    function countBy(getter) {
+        const m = new Map();
+        fullLexiconData.forEach(it => getter(it).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
+        return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    }
+
+    function esc(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    }
+
+    function renderFilterList(kind) {
+        const isTheme = kind === 'themes';
+        const box = document.getElementById(isTheme ? 'filter-themes-list' : 'filter-sources-list');
+        const q = (document.getElementById(isTheme ? 'filter-themes-search' : 'filter-sources-search').value || '').toLowerCase();
+        const active = isTheme ? activeThemes : activeSources;
+        const rows = countBy(isTheme ? itemThemes : itemSources);
+        box.innerHTML = rows
+            .filter(([k]) => !q || k.toLowerCase().includes(q) || active.has(k))
+            .map(([k, n]) => `<label class="filter-item"><input type="checkbox" ${active.has(k) ? 'checked' : ''} data-kind="${kind}" data-key="${esc(k)}" onchange="onFilterToggle(this)"> ${esc(k)} <span class="filter-count">${n}</span></label>`)
+            .join('') || '<div style="color: var(--text-muted); font-size: 0.8rem;">Aucun résultat.</div>';
+    }
+
+    function renderFilters() {
+        const panel = document.getElementById('filters-box');
+        if (fullLexiconData.length === 0) { panel.style.display = 'none'; return; }
+        panel.style.display = 'block';
+        renderFilterList('themes');
+        renderFilterList('sources');
+        updateFilterSummary();
+    }
+
+    function updateFilterSummary() {
+        const pool = lexiconPool().length;
+        const el = document.getElementById('filter-summary');
+        const none = activeThemes.size === 0 && activeSources.size === 0;
+        el.innerHTML = none
+            ? `Aucun filtre : tous les mots (${fullLexiconData.length}).`
+            : `<strong>Filtre actif</strong> : ${pool} mot(s) sur ${fullLexiconData.length}` +
+              (activeThemes.size ? ` · thèmes : ${Array.from(activeThemes).map(esc).join(', ')}` : '') +
+              (activeSources.size ? ` · sources : ${Array.from(activeSources).map(esc).join(', ')}` : '');
+    }
+
+    let filterTimer = null;
+    function onFilterToggle(cb) {
+        const set = cb.dataset.kind === 'themes' ? activeThemes : activeSources;
+        const key = cb.dataset.key;
+        if (cb.checked) set.add(key); else set.delete(key);
+        saveFilters();
+        updateFilterSummary();
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(applyFilters, 400);
+    }
+
+    function clearFilters() {
+        activeThemes = new Set();
+        activeSources = new Set();
+        saveFilters();
+        renderFilters();
+        applyFilters();
+    }
+
+    // Relance les exercices avec le lexique filtré.
+    function applyFilters() {
+        updateFilterSummary();
+        updateStatsDisplay();
+        rebuildPhraseBank();
+        if (fullLexiconData.length === 0) return;
+        const pool = lexiconPool();
+        if (pool.length === 0) {
+            document.getElementById('grid-container').innerHTML =
+                '<div style="text-align: center; color: var(--error); padding: 30px;">Aucun mot ne correspond à ce filtre.</div>';
+            document.getElementById('action-buttons').style.display = 'none';
+            currentWordsData = [];
+            return;
+        }
+        generateNewSession();
+        if (freebuildConsonants.length > 0) newFreebuildRound();
+    }
+
+    function parseUniversalJson(rawData, fileIndex) {
+        let results = [];
+        let itemsArray = [];
+
+        if (Array.isArray(rawData)) {
+            itemsArray = rawData;
+        } else if (rawData && typeof rawData === 'object') {
+            const arrayKey = Object.keys(rawData).find(k => Array.isArray(rawData[k]));
+            if (arrayKey) {
+                itemsArray = rawData[arrayKey];
+            } else {
+                itemsArray = Object.entries(rawData).map(([k, v]) => {
+                    if (typeof v === 'object' && v !== null) {
+                        return { ...v, _dict_key: k };
+                    } else {
+                        return { _dict_key: k, _dict_val: v };
+                    }
+                });
+            }
+        }
+
+        itemsArray.forEach((item, index) => {
+            if (!item) return;
+
+            let thai = "";
+            let traduction = "";
+
+            if (typeof item === 'object') {
+                const rawThai = item.thailandais || item.thai || item.mot_thai || item.texte_thai || item.word || item.terme || item.term || "";
+                thai = standardizeThai(rawThai.trim());
+
+                const possibleDefs = [
+                    item.court,
+                    item.sens,
+                    item.traduction, item.francais, item.french,
+                    item.definition, item.meaning, item.translation,
+                    item.def, item.gloss, item.fr
+                ];
+
+                for (let def of possibleDefs) {
+                    if (def && typeof def === 'string' && def.trim() !== "") {
+                        traduction = def.trim();
+                        break;
+                    }
+                }
+
+                if (!traduction) {
+                    for (let [k, v] of Object.entries(item)) {
+                        const lowerKey = k.toLowerCase();
+
+                        if (lowerKey.includes('trans') || lowerKey.includes('phon') ||
+                            lowerKey.includes('file') || lowerKey.includes('source') ||
+                            lowerKey.includes('fich') || lowerKey.includes('id') ||
+                            lowerKey.includes('num') || lowerKey.includes('index') ||
+                            lowerKey.startsWith('_')) {
+                            continue;
+                        }
+
+                        if (typeof v === 'string' && v.trim() !== "" && v !== thai && !/[\u0E00-\u0E7F]/.test(v) && v.length < 150) {
+                            if (!/\.(pdf|json|mp3|wav|txt|png|jpg)$/i.test(v) && !/^\d+$/.test(v)) {
+                                traduction = v.trim();
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!thai && item._dict_key && /[\u0E00-\u0E7F]/.test(item._dict_key)) {
+                    thai = standardizeThai(item._dict_key.trim());
+                }
+            }
+
+            if (typeof thai === 'string' && thai !== "") {
+                const rawRom = (typeof item === 'object' && item.rom) ? item.rom : "";
+                const meta = extractMeta(item);
+                results.push({
+                    themes: meta.themes, sources: meta.sources, cat: meta.cat,
+                    sensLong: (meta.cat === 'Expression' && typeof item.sens === 'string') ? item.sens.trim() : '',
+                    detail: (typeof item === 'object') ? buildDetail(item, item.note || item.notes) : '',
+                    noteLex: (meta.cat === 'Expression' && typeof item.note === 'string') ? item.note.trim() : '',
+                    id: `${fileIndex}-${index}`,
+                    clue: (typeof traduction === 'string' && traduction.trim() !== "") ? traduction.trim() : "Définition absente",
+                    thai: thai,
+                    rom: (typeof rawRom === 'string' && rawRom.trim() !== "") ? rawRom.trim() : ""
+                });
+            }
+        });
+
+        return results;
+    }
+
+    function checkCompletion(totalFiles, processedFiles, errors) {
+        if (processedFiles === totalFiles) {
+            const errorContainer = document.getElementById('error-container');
+            if (errors.length > 0) {
+                errorContainer.innerHTML = `<div class="error-message">⚠️ Remarques :<br>` + errors.join('<br>') + `</div>`;
+            }
+
+            if (fullLexiconData.length > 0) {
+                const beforeDedup = fullLexiconData.length;
+                fullLexiconData = deduplicateLexicon(fullLexiconData);
+                const dupCount = beforeDedup - fullLexiconData.length;
+
+                document.getElementById('controls-row').style.display = 'flex';
+                document.getElementById('lexicon-stats').innerText = dupCount > 0
+                    ? `Total cumulé : ${fullLexiconData.length} mots uniques (${dupCount} doublon(s) fusionné(s))`
+                    : `Total cumulé : ${fullLexiconData.length} mots valides`;
+                saveLexiconToStorage();
+                renderFilters();
+                rebuildPhraseBank();
+                generateNewSession();
+
+                // Si l'onglet "Construction libre" est actif, on l'actualise
+                // aussi pour qu'il propose un tirage dès que le lexique est prêt.
+                document.getElementById('freebuild-empty-msg').style.display = 'none';
+                document.getElementById('freebuild-content').style.display = 'block';
+                if (freebuildConsonants.length === 0) {
+                    newFreebuildRound();
+                }
+            } else {
+                document.getElementById('grid-container').innerHTML = `<div style="text-align: center; color: var(--error); padding: 20px;">Aucun mot valide n'a pu être chargé.</div>`;
+            }
+        }
+    }
+
+    // ---- Feuille imprimable (papier/stylo) ----
+    // Génère une page distincte, noir sur blanc, avec des cases vides pour
+    // écrire à la main + les définitions, et une clé de correction en bas
+    // (sur une page séparée à l'impression) pour se corriger après coup.
+    // Tirage aléatoire dans tout le lexique (indépendant du suivi espacé :
+    // l'écriture papier n'est pas remontée dans les statistiques).
+    function printWorksheet() {
+        if (fullLexiconData.length === 0) {
+            alert("Importe d'abord un lexique avant d'imprimer une feuille.");
+            return;
+        }
+
+        const selectVal = getSessionSizeValue();
+        const printPool = lexiconPool();
+        const count = selectVal === 'all' ? printPool.length : parseInt(selectVal, 10);
+        const words = [...printPool].sort(() => 0.5 - Math.random()).slice(0, count);
+
+        const rowsHtml = words.map((item, idx) => {
+            const chars = splitThaiGraphemes(item.thai);
+            const boxes = chars.map(() => `<span class="print-box"></span>`).join('');
+            const clueSafe = shortenClue(item.clue).replace(/</g, '&lt;');
+            return `
+                <div class="print-row">
+                    <div class="print-num">${idx + 1}.</div>
+                    <div class="print-clue">${clueSafe}</div>
+                    <div class="print-boxes">${boxes}</div>
+                </div>`;
+        }).join('');
+
+        const answerHtml = words.map((item, idx) => {
+            const clueSafe = item.clue.replace(/</g, '&lt;');
+            return `${idx + 1}. ${item.thai} — ${clueSafe}`;
+        }).join('<br>');
+
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert("Le navigateur a bloqué l'ouverture de la fenêtre d'impression. Autorise les pop-ups pour ce site puis réessaie.");
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html lang="fr">
+            <head>
+            <meta charset="UTF-8">
+            <title>Feuille d'entraînement thaï</title>
+            <style>
+                body { font-family: system-ui, -apple-system, sans-serif; color: #000; background: #fff; padding: 30px; }
+                h1 { font-size: 1.3rem; margin-bottom: 4px; }
+                .print-date { color: #555; font-size: 0.85rem; margin-bottom: 24px; }
+                .print-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; page-break-inside: avoid; }
+                .print-num { width: 26px; font-weight: bold; flex-shrink: 0; }
+                .print-clue { flex: 0 0 210px; }
+                .print-boxes { display: flex; gap: 4px; flex-wrap: wrap; }
+                .print-box { display: inline-block; width: 32px; height: 32px; border: 1.5px solid #333; border-radius: 3px; }
+                .answer-key { page-break-before: always; font-size: 0.95rem; line-height: 1.9; }
+                .answer-key h2 { font-size: 1.15rem; }
+                .print-btn { margin-bottom: 20px; padding: 8px 16px; font-size: 0.95rem; cursor: pointer; }
+                @media print {
+                    .no-print { display: none; }
+                }
+            </style>
+            </head>
+            <body>
+                <button class="no-print print-btn" onclick="window.print()">🖨️ Imprimer</button>
+                <h1>Feuille d'entraînement thaï — ${words.length} mots</h1>
+                <div class="print-date">${new Date().toLocaleDateString('fr-FR')}</div>
+                ${rowsHtml}
+                <div class="answer-key">
+                    <h2>Clé de correction</h2>
+                    ${answerHtml}
+                </div>
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+    }
+
+    // ---- Taille de la session : 5 par défaut, 10/15/20/50, libre ou tous ----
+    const STORAGE_KEY_SESSION_SIZE = 'thai_training_session_size_v1';
+    function getSessionSizeValue() {
+        const sel = document.getElementById('word-count-select');
+        const v = sel.value;
+        if (v === 'all') return 'all';
+        if (v === 'custom') {
+            const n = parseInt(document.getElementById('word-count-custom').value, 10);
+            return String((n > 0) ? Math.min(n, 200) : 5);
+        }
+        return v;
+    }
+    function onSessionSizeChange() {
+        const sel = document.getElementById('word-count-select');
+        const isCustom = sel.value === 'custom';
+        document.getElementById('word-count-custom').style.display = isCustom ? 'inline-block' : 'none';
+        document.getElementById('word-count-custom-label').style.display = isCustom ? 'inline' : 'none';
+        try {
+            localStorage.setItem(STORAGE_KEY_SESSION_SIZE, JSON.stringify({ v: sel.value, n: document.getElementById('word-count-custom').value }));
+        } catch (e) {}
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_SESSION_SIZE);
+            if (raw) {
+                const o = JSON.parse(raw);
+                const sel = document.getElementById('word-count-select');
+                if (o && Array.from(sel.options).some(op => op.value === o.v)) sel.value = o.v;
+                if (o && o.n) document.getElementById('word-count-custom').value = o.n;
+            }
+        } catch (e) {}
+        onSessionSizeChange();
+    });
+
+    function generateNewSession() {
+        if (fullLexiconData.length === 0) return;
+        if (lexiconPool().length === 0) { applyFilters(); return; }
+
+        const selectVal = getSessionSizeValue();
+
+        roundCounter++;
+        pendingForcedWords = [];
+        roundVerifiedOnce = false;
+        document.getElementById('next-round-button').style.display = 'none';
+
+        const count = selectVal === 'all' ? Infinity : parseInt(selectVal, 10);
+        currentWordsData = pickWordsForRound(count, []);
+
+        renderGrid();
+        document.getElementById('action-buttons').style.display = 'flex';
+        announceRoundSize(count);
+
+        // Nouvelle session -> on efface les anciennes réponses sauvegardées
+        // (elles correspondent à une autre liste de mots) et on sauvegarde
+        // la nouvelle session pour pouvoir la restaurer après une fermeture.
+        clearSavedAnswers();
+        saveSessionToStorage();
+        saveStats();
+        updateStatsDisplay();
+    }
+
+    // ---- Suivi façon "répétition espacée" ----
+    // Un mot réussi du premier coup monte de niveau et ne revient que plus
+    // tard (l'écart s'allonge à chaque réussite, comme des boîtes de
+    // Leitner). Un mot raté retombe à zéro et revient dès la manche
+    // suivante, automatiquement, aussi souvent que nécessaire.
+    //
+    // Important : la manche ne contient QUE les mots ratés (rattrapage) +
+    // les mots réellement dus/jamais vus. On ne complète JAMAIS avec des
+    // mots pas encore dus juste pour atteindre le nombre demandé — sinon
+    // la répétition espacée n'a plus aucun effet (c'était le bug : tout
+    // revenait alors que les mots étaient déjà niveau 2). La manche peut
+    // donc être plus courte que le nombre choisi ; c'est normal et voulu.
+
+    function pickWordsForRound(count, forcedWords) {
+        forcedWords = forcedWords || [];
+        const forcedKeys = new Set(forcedWords.map(wordKey));
+        const isUnlimited = !Number.isFinite(count);
+
+        const candidates = lexiconPool().filter(item => !forcedKeys.has(wordKey(item)));
+
+        const due = [];
+        const notDue = [];
+        candidates.forEach(item => {
+            const stat = wordStats[wordKey(item)];
+            if (!stat || stat.dueAtRound <= roundCounter) {
+                due.push({ item, overdue: stat ? (roundCounter - stat.dueAtRound) : 999999 });
+            } else {
+                notDue.push({ item, wait: stat.dueAtRound - roundCounter });
+            }
+        });
+
+        // Mots dus en priorité, les plus en retard d'abord (avec un peu
+        // d'aléatoire pour ne pas toujours voir les mêmes en tête).
+        due.sort((a, b) => (b.overdue - a.overdue) + (Math.random() - 0.5) * 2);
+        let pool = due.map(d => d.item);
+
+        if (pool.length === 0 && forcedWords.length === 0) {
+            // Rien n'est dû pour l'instant (tout est "au repos") : on propose
+            // quand même un petit lot des mots les plus proches de revenir,
+            // pour ne jamais tomber sur une manche complètement vide.
+            notDue.sort((a, b) => a.wait - b.wait);
+            const fallbackSize = isUnlimited ? Math.min(10, notDue.length) : Math.min(count, notDue.length, 10);
+            pool = notDue.slice(0, fallbackSize).map(d => d.item);
+        } else if (!isUnlimited) {
+            pool = pool.slice(0, Math.max(0, count - forcedWords.length));
+        }
+        // en mode illimité ("tous les mots"), pas de troncature : tous les
+        // mots dus sont inclus, sans padding.
+
+        return [...forcedWords, ...pool].sort(() => 0.5 - Math.random());
+    }
+
+    function announceRoundSize(requestedCount) {
+        const el = document.getElementById('round-info');
+        if (!el) return;
+        const n = currentWordsData.length;
+        if (n === 0) {
+            el.innerText = `✅ Rien à réviser pour l'instant — tous les mots sont "au repos". Réessaie plus tard ou clique sur "Tous les mots chargés" pour tout revoir.`;
+        } else if (Number.isFinite(requestedCount) && n < requestedCount) {
+            el.innerText = `📋 Manche de ${n} mot(s) — seuls ${n} étaient dus/nouveaux pour l'instant (sur ${requestedCount} demandés).`;
+        } else {
+            el.innerText = `📋 Manche de ${n} mot(s).`;
+        }
+    }
+
+    function updateWordStat(item, isCorrect) {
+        const key = wordKey(item);
+        const stat = wordStats[key] || { level: 0, dueAtRound: 0, seenCount: 0, correctCount: 0 };
+        stat.seenCount = (stat.seenCount || 0) + 1;
+
+        if (isCorrect) {
+            stat.correctCount = (stat.correctCount || 0) + 1;
+            stat.level = Math.min((stat.level || 0) + 1, LEVEL_INTERVALS.length - 1);
+            const baseInterval = LEVEL_INTERVALS[stat.level];
+            // Petite variation aléatoire (±20%) sur l'intervalle : sur un
+            // grand lexique, beaucoup de mots appris à peu près en même
+            // temps auraient sinon tendance à redevenir dus exactement à
+            // la même manche (effet "paquet"), créant des pics de révision.
+            const jitter = Math.round(baseInterval * (Math.random() * 0.4 - 0.2));
+            stat.dueAtRound = roundCounter + Math.max(1, baseInterval + jitter);
+        } else {
+            stat.level = 0;
+            stat.dueAtRound = roundCounter; // disponible dès la manche suivante
+        }
+
+        wordStats[key] = stat;
+    }
+
+    function startNextRound() {
+        if (fullLexiconData.length === 0) return;
+
+        const selectVal = getSessionSizeValue();
+        const count = selectVal === 'all' ? Infinity : parseInt(selectVal, 10);
+
+        roundCounter++;
+        currentWordsData = pickWordsForRound(count, pendingForcedWords);
+        pendingForcedWords = [];
+        roundVerifiedOnce = false;
+
+        renderGrid();
+        document.getElementById('next-round-button').style.display = 'none';
+        announceRoundSize(count);
+
+        clearSavedAnswers();
+        saveSessionToStorage();
+        saveStats();
+        updateStatsDisplay();
+    }
+
+    function updateStatsDisplay() {
+        const el = document.getElementById('srs-stats');
+        if (!el) return;
+        if (fullLexiconData.length === 0) { el.innerText = ''; return; }
+
+        let mastered = 0, inProgress = 0, toReview = 0, neverSeen = 0;
+        fullLexiconData.forEach(item => {
+            const stat = wordStats[wordKey(item)];
+            if (!stat) { neverSeen++; return; }
+            if (stat.level >= 6) mastered++;
+            else if (stat.level === 0 && stat.seenCount > 0) toReview++;
+            else inProgress++;
+        });
+
+        let txt = `📊 Tout le lexique — Maîtrisés : ${mastered} · En cours : ${inProgress} · À revoir : ${toReview} · Jamais vus : ${neverSeen}`;
+
+        // Même décompte pour le filtre actif (thème / source), ex. un cours.
+        if (activeThemes.size > 0 || activeSources.size > 0) {
+            let fm = 0, fp = 0, fr = 0, fn = 0;
+            const fpool = lexiconPool();
+            fpool.forEach(item => {
+                const stat = wordStats[wordKey(item)];
+                if (!stat) { fn++; return; }
+                if (stat.level >= 6) fm++;
+                else if (stat.level === 0 && stat.seenCount > 0) fr++;
+                else fp++;
+            });
+            const names = [...activeSources, ...activeThemes];
+            const label = names.length > 2 ? names.slice(0, 2).join(' + ') + ' +' + (names.length - 2) : names.join(' + ');
+            txt += `\n🎯 ${label} (${fpool.length} mots) — Maîtrisés : ${fm} · En cours : ${fp} · À revoir : ${fr} · Jamais vus : ${fn}`;
+        }
+        el.innerText = txt;
+    }
+
+    function resetStatsOnly() {
+        try {
+            localStorage.removeItem(STORAGE_KEY_STATS);
+            localStorage.removeItem(STORAGE_KEY_ROUND);
+        } catch (e) { /* ignore */ }
+        wordStats = {};
+        roundCounter = 0;
+        updateStatsDisplay();
+    }
+
+    // ---- Sauvegarde locale (localStorage) ----
+    // Permet de ne pas perdre le lexique importé, la session en cours et les
+    // réponses déjà tapées si l'onglet est fermé par accident.
+
+    const STORAGE_KEY_LEXICON = 'thai_training_lexicon_v1';
+    const STORAGE_KEY_SESSION = 'thai_training_session_v1';
+    const STORAGE_KEY_ANSWERS = 'thai_training_answers_v1';
+    const STORAGE_KEY_STATS = 'thai_training_stats_v1';
+    const STORAGE_KEY_ROUND = 'thai_training_round_v1';
+
+    function loadStats() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_STATS);
+            wordStats = saved ? JSON.parse(saved) : {};
+        } catch (e) {
+            wordStats = {};
+        }
+        try {
+            const savedRound = localStorage.getItem(STORAGE_KEY_ROUND);
+            roundCounter = savedRound ? parseInt(savedRound, 10) : 0;
+        } catch (e) {
+            roundCounter = 0;
+        }
+        migrateStatsKeysIfNeeded();
+    }
+
+    // Migration : les clés de suivi étaient auparavant "thaï||définition".
+    // On les ramène à "thaï" seul (voir wordKey), en gardant le meilleur
+    // niveau atteint en cas de doublon, pour ne pas perdre la progression
+    // déjà faite.
+    function migrateStatsKeysIfNeeded() {
+        let changed = false;
+        const migrated = {};
+        Object.entries(wordStats).forEach(([key, stat]) => {
+            const newKey = key.includes('||') ? key.split('||')[0] : key;
+            if (newKey !== key) changed = true;
+            if (!migrated[newKey] || (stat.level || 0) > (migrated[newKey].level || 0)) {
+                migrated[newKey] = stat;
+            }
+        });
+        if (changed) {
+            wordStats = migrated;
+            saveStats();
+        }
+    }
+
+    function saveStats() {
+        try {
+            localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(wordStats));
+            localStorage.setItem(STORAGE_KEY_ROUND, String(roundCounter));
+        } catch (e) {
+            console.warn('Sauvegarde du suivi impossible :', e);
+        }
+    }
+
+    function saveLexiconToStorage() {
+        try {
+            localStorage.setItem(STORAGE_KEY_LEXICON, JSON.stringify(fullLexiconData));
+        } catch (e) {
+            console.warn('Sauvegarde du lexique impossible :', e);
+        }
+    }
+
+    function saveSessionToStorage() {
+        try {
+            localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentWordsData));
+        } catch (e) {
+            console.warn('Sauvegarde de la session impossible :', e);
+        }
+    }
+
+    function saveAnswersToStorage() {
+        try {
+            const answers = {};
+            document.querySelectorAll('.grid-cell').forEach(input => {
+                if (input.value) {
+                    answers[`${input.dataset.wordIndex}-${input.dataset.charIndex}`] = input.value;
+                }
+            });
+            localStorage.setItem(STORAGE_KEY_ANSWERS, JSON.stringify(answers));
+        } catch (e) {
+            console.warn('Sauvegarde des réponses impossible :', e);
+        }
+    }
+
+    function clearSavedAnswers() {
+        try {
+            localStorage.removeItem(STORAGE_KEY_ANSWERS);
+        } catch (e) { /* ignore */ }
+    }
+
+    function restoreAnswersFromStorage() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_ANSWERS);
+            if (!saved) return;
+            const answers = JSON.parse(saved);
+            Object.entries(answers).forEach(([key, value]) => {
+                const [wordIndex, charIndex] = key.split('-');
+                const input = document.querySelector(
+                    `input[data-word-index="${wordIndex}"][data-char-index="${charIndex}"]`
+                );
+                if (input) {
+                    input.value = value;
+                    liveCheckCell(input);
+                }
+            });
+        } catch (e) {
+            console.warn('Restauration des réponses impossible :', e);
+        }
+    }
+
+    function restoreFromStorage() {
+        try {
+            const savedLexicon = localStorage.getItem(STORAGE_KEY_LEXICON);
+            if (!savedLexicon) return;
+
+            fullLexiconData = JSON.parse(savedLexicon);
+            if (!Array.isArray(fullLexiconData) || fullLexiconData.length === 0) return;
+
+            // Fusionne les doublons éventuels (mot thaï identique, définitions
+            // différentes) présents dans une sauvegarde faite avant ce correctif.
+            const beforeDedup = fullLexiconData.length;
+            fullLexiconData = deduplicateLexicon(fullLexiconData);
+            if (fullLexiconData.length !== beforeDedup) {
+                saveLexiconToStorage();
+            }
+
+            document.getElementById('controls-row').style.display = 'flex';
+            document.getElementById('lexicon-stats').innerText =
+                `Total cumulé : ${fullLexiconData.length} mots valides (restauré)`;
+            renderFilters();
+            rebuildPhraseBank();
+
+            const savedSession = localStorage.getItem(STORAGE_KEY_SESSION);
+            if (savedSession) {
+                const parsedSession = JSON.parse(savedSession);
+                if (Array.isArray(parsedSession) && parsedSession.length > 0) {
+                    currentWordsData = parsedSession;
+                    renderGrid();
+                    document.getElementById('action-buttons').style.display = 'flex';
+                    restoreAnswersFromStorage();
+                    updateStatsDisplay();
+                    return;
+                }
+            }
+
+            document.getElementById('grid-container').innerHTML =
+                `<div style="text-align: center; color: var(--text-muted); padding: 40px;">Lexique restauré (${fullLexiconData.length} mots). Clique sur "Lancer une nouvelle session" pour commencer.</div>`;
+            updateStatsDisplay();
+        } catch (e) {
+            console.warn('Restauration du lexique impossible :', e);
+        }
+    }
+
+    function forgetSavedData() {
+        try {
+            localStorage.removeItem(STORAGE_KEY_LEXICON);
+            localStorage.removeItem(STORAGE_KEY_SESSION);
+            localStorage.removeItem(STORAGE_KEY_ANSWERS);
+            localStorage.removeItem(STORAGE_KEY_STATS);
+            localStorage.removeItem(STORAGE_KEY_ROUND);
+        } catch (e) { /* ignore */ }
+        fullLexiconData = [];
+        currentWordsData = [];
+        wordStats = {};
+        roundCounter = 0;
+        pendingForcedWords = [];
+        document.getElementById('controls-row').style.display = 'none';
+        document.getElementById('action-buttons').style.display = 'none';
+        document.getElementById('next-round-button').style.display = 'none';
+        document.getElementById('score-board').innerHTML = '';
+        document.getElementById('json-file-input').value = '';
+        document.getElementById('grid-container').innerHTML =
+            `<div style="text-align: center; color: var(--text-muted); padding: 40px;">Sélectionne tes fichiers JSON ci-dessus pour commencer...</div>`;
+        updateStatsDisplay();
+    }
+
+    // Vérifie une case PENDANT la saisie (temps réel).
+    // - Vert : dès que la valeur correspond exactement, tout de suite (pas
+    //   d'attente sur une bonne réponse, pour rester réactif/ludique).
+    // - Neutre (pas de couleur) : tant qu'on n'a pas encore tapé assez de
+    //   caractères pour que la case soit "pleine" (ex: ดี๋ se tape en 3
+    //   frappes, ce n'est pas une erreur d'en être à ด ou ดี).
+    // - Rouge : seulement après une courte pause SANS nouvelle frappe alors
+    //   que la case est pleine et toujours fausse. Ce délai est volontairement
+    //   indépendant du caractère exact tapé : certains caractères comme ำ
+    //   peuvent arriver en 2 frappes séparées selon le clavier/OS, et la
+    //   longueur intermédiaire peut coïncider avec la longueur finale
+    //   attendue — on ne peut donc pas se fier uniquement à la longueur, il
+    //   faut aussi laisser un peu de temps avant de conclure à une erreur.
+    // Si toutes les cases d'un mot sont actuellement vertes (correctes),
+    // révèle sa romanisation — sans attendre que l'utilisateur clique sur
+    // "Vérifier les réponses". Avant ce correctif, un mot tapé entièrement
+    // juste au clavier (sans jamais cliquer sur "Vérifier") restait vert
+    // mais sans romanisation, ce qui donnait l'impression que certains mots
+    // "avaient" une romanisation et d'autres non — alors qu'en réalité
+    // c'était juste que ces mots-là n'avaient jamais déclenché la révélation.
+    function checkRowCompletionForRomanization(wordIndex) {
+        const rowInputs = document.querySelectorAll(`.word-row[data-word-index="${wordIndex}"] input.grid-cell`);
+        if (rowInputs.length === 0) return;
+        const allCorrect = Array.from(rowInputs).every(i => i.classList.contains('correct'));
+        if (allCorrect) revealRomanization(wordIndex);
+    }
+
+    function liveCheckCell(input) {
+        const expected = standardizeThai(input.dataset.expected);
+        const userValue = standardizeThai(input.value);
+        const wordIndex = input.dataset.wordIndex;
+
+        clearTimeout(input._redTimer);
+
+        if (userValue === '') {
+            input.classList.remove('correct', 'incorrect');
+            return;
+        }
+
+        if (userValue === expected) {
+            input.classList.add('correct');
+            input.classList.remove('incorrect');
+            checkRowCompletionForRomanization(wordIndex);
+            return;
+        }
+
+        if (userValue.length < expected.length) {
+            // Pas encore assez de caractères : saisie en cours, pas une erreur.
+            input.classList.remove('correct', 'incorrect');
+            return;
+        }
+
+        // Case "pleine" mais pas encore correcte : on laisse une courte
+        // marge avant de juger, au cas où une dernière frappe (recomposition)
+        // est encore en train d'arriver.
+        input.classList.remove('correct', 'incorrect');
+        input._redTimer = setTimeout(() => {
+            const stillExpected = standardizeThai(input.dataset.expected);
+            const stillValue = standardizeThai(input.value);
+            if (stillValue === stillExpected) {
+                input.classList.add('correct');
+                input.classList.remove('incorrect');
+                checkRowCompletionForRomanization(wordIndex);
+            } else if (stillValue !== '') {
+                input.classList.add('incorrect');
+                input.classList.remove('correct');
+            }
+        }, 300);
+    }
+
+    // Vérifie une case de façon définitive (utilisé par "Vérifier les
+    // réponses") : contrairement à liveCheckCell, colore même une case
+    // incomplète en rouge, car l'utilisateur a explicitement demandé un
+    // bilan et une case vide/incomplète est bien une réponse fausse à ce
+    // moment-là.
+    function forceCheckCell(input) {
+        const expected = standardizeThai(input.dataset.expected);
+        const userValue = standardizeThai(input.value);
+
+        if (userValue === expected) {
+            input.classList.add('correct');
+            input.classList.remove('incorrect');
+        } else {
+            input.classList.add('incorrect');
+            input.classList.remove('correct');
+        }
+    }
+
+    function renderGrid() {
+        const container = document.getElementById('grid-container');
+        container.innerHTML = '';
+        document.getElementById('score-board').innerHTML = '';
+
+        currentWordsData.forEach((item, wordIndex) => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'word-row';
+            rowDiv.dataset.wordIndex = wordIndex;
+
+            const defDiv = document.createElement('div');
+            defDiv.className = 'definition';
+
+            const chars = splitThaiGraphemes(item.thai);
+
+            const stat = wordStats[wordKey(item)];
+            let levelBadge = '🆕 nouveau';
+            if (stat) {
+                levelBadge = stat.level === 0 ? '🔁 à revoir' : `⭐ niveau ${stat.level}`;
+            }
+
+            const romSafe = (item.rom || '').replace(/</g, '&lt;');
+            const romHtml = romSafe
+                ? ` <span class="rom-hint" data-word-index="${wordIndex}" data-revealed="false" style="display: ${romAlwaysEnabled ? 'inline' : 'none'}; color: var(--primary); font-style: italic; font-size: 0.85rem;">[${romSafe}]</span>`
+                : '';
+
+            const shortClue = shortenClue(item.clue).replace(/</g, '&lt;');
+            defDiv.innerHTML = `<strong>${wordIndex + 1}.</strong> ${shortClue} <span style="color: var(--text-muted); font-size: 0.85rem;">(${chars.length} cases · ${levelBadge})</span>${romHtml}`;
+            const detailText = detailTextFor(item);
+            if (detailText) {
+                const detBtn = document.createElement('button');
+                detBtn.type = 'button';
+                detBtn.className = 'detail-btn';
+                detBtn.textContent = 'ℹ️ Détails';
+                const detBox = document.createElement('div');
+                detBox.className = 'clue-detail';
+                detBox.style.display = 'none';
+                detBox.textContent = detailText;
+                detBtn.addEventListener('click', () => {
+                    const open = detBox.style.display !== 'none';
+                    detBox.style.display = open ? 'none' : 'block';
+                    detBtn.textContent = open ? 'ℹ️ Détails' : '▲ Masquer';
+                });
+                defDiv.appendChild(document.createTextNode(' '));
+                defDiv.appendChild(detBtn);
+                defDiv.appendChild(detBox);
+            }
+            rowDiv.appendChild(defDiv);
+
+            const cellsDiv = document.createElement('div');
+            cellsDiv.className = 'cells-container';
+
+            chars.forEach((char, charIndex) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.maxLength = 6;
+                input.className = 'grid-cell';
+                input.dataset.wordIndex = wordIndex;
+                input.dataset.charIndex = charIndex;
+                input.dataset.expected = char;
+                registerActiveInput(input);
+
+                function focusNextCell() {
+                    const allInputsInRow = cellsDiv.querySelectorAll('input');
+                    const nextInput = allInputsInRow[charIndex + 1];
+                    if (nextInput) nextInput.focus();
+                }
+
+                function focusPrevCell() {
+                    const allInputsInRow = cellsDiv.querySelectorAll('input');
+                    const prevInput = allInputsInRow[charIndex - 1];
+                    if (prevInput) prevInput.focus();
+                }
+
+                input.addEventListener('input', (e) => {
+                    // Recompose immédiatement toute séquence décomposée tapée dans
+                    // CETTE case (ex: NIKHAHIT + SARA AA -> ำ), pour ne jamais se
+                    // retrouver avec un sara am coupé en deux morceaux.
+                    const standardizedValue = standardizeThai(e.target.value);
+                    if (standardizedValue !== e.target.value) {
+                        input.value = standardizedValue;
+                    }
+
+                    saveAnswersToStorage();
+
+                    // Validation en temps réel, lettre par lettre (voir
+                    // liveCheckCell pour la logique : vert instantané, rouge
+                    // seulement après une courte pause).
+                    liveCheckCell(input);
+
+                    // Avance à la case suivante dès que celle-ci contient
+                    // autant de caractères que la cible attend — sans délai.
+                    // Avec le clavier (physique ou cliquable) fourni par
+                    // l'outil, chaque frappe produit un caractère thaï complet
+                    // d'un coup (pas de forme décomposée), donc on sait tout
+                    // de suite quand une case est "pleine".
+                    const expectedLen = (input.dataset.expected || '').length;
+                    if (expectedLen > 0 && input.value.length >= expectedLen) {
+                        focusNextCell();
+                    }
+                });
+
+                // Navigation manuelle : Entrée / flèche droite (en fin de
+                // case) avance tout de suite même sur une case pas encore
+                // "pleine" ; flèche gauche (en début de case) recule.
+                // Backspace sur une case vide efface la précédente et y
+                // retourne.
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Backspace' && input.value === '') {
+                        const allInputsInRow = cellsDiv.querySelectorAll('input');
+                        const prevInput = allInputsInRow[charIndex - 1];
+                        if (prevInput) {
+                            e.preventDefault();
+                            prevInput.focus();
+                            prevInput.value = '';
+                            prevInput.classList.remove('correct', 'incorrect');
+                            saveAnswersToStorage();
+                        }
+                    } else if (e.key === 'Enter' || (e.key === 'ArrowRight' && input.selectionStart === input.value.length)) {
+                        if (input.value.length >= 1) {
+                            e.preventDefault();
+                            focusNextCell();
+                        }
+                    } else if (e.key === 'ArrowLeft' && input.selectionStart === 0) {
+                        e.preventDefault();
+                        focusPrevCell();
+                    }
+                });
+
+                cellsDiv.appendChild(input);
+            });
+
+            if (wordIndex < currentWordsData.length - 1) {
+                const sep = document.createElement('div');
+                sep.className = 'separator-cell';
+                sep.innerText = '■';
+                cellsDiv.appendChild(sep);
+            }
+
+            rowDiv.appendChild(cellsDiv);
+
+            const hintRow = document.createElement('div');
+            hintRow.style.cssText = 'display: flex; gap: 8px; margin-top: 2px;';
+
+            const hintLetterBtn = document.createElement('button');
+            hintLetterBtn.type = 'button';
+            hintLetterBtn.innerText = '💡 Indice (1 lettre)';
+            hintLetterBtn.style.cssText = 'font-size: 0.75rem; padding: 4px 8px; background-color: var(--border-color);';
+            hintLetterBtn.onclick = () => revealOneLetter(wordIndex);
+
+            const revealWordBtn = document.createElement('button');
+            revealWordBtn.type = 'button';
+            revealWordBtn.innerText = '🏳️ Révéler le mot';
+            revealWordBtn.dataset.role = 'reveal-word-btn';
+            revealWordBtn.style.cssText = 'font-size: 0.75rem; padding: 4px 8px; background-color: var(--border-color);';
+            revealWordBtn.disabled = !roundVerifiedOnce;
+            revealWordBtn.title = roundVerifiedOnce ? '' : 'Disponible après avoir vérifié la manche au moins une fois';
+            revealWordBtn.onclick = () => revealWholeWord(wordIndex);
+
+            hintRow.appendChild(hintLetterBtn);
+            hintRow.appendChild(revealWordBtn);
+            rowDiv.appendChild(hintRow);
+
+            container.appendChild(rowDiv);
+        });
+    }
+
+    // Révèle la première case fausse/vide d'un mot (indice ponctuel).
+    function revealOneLetter(wordIndex) {
+        const rowInputs = document.querySelectorAll(`input[data-word-index="${wordIndex}"]`);
+        let target = null;
+        rowInputs.forEach(input => {
+            if (target) return;
+            const expected = standardizeThai(input.dataset.expected);
+            const current = standardizeThai(input.value);
+            if (current !== expected) target = input;
+        });
+        if (!target) return; // déjà tout bon
+
+        target.value = target.dataset.expected;
+        target.classList.remove('incorrect');
+        target.classList.add('correct', 'hinted');
+        markRowAsHinted(wordIndex);
+        saveAnswersToStorage();
+
+        // Si cette dernière lettre complète le mot, il est "trouvé" :
+        // la romanisation peut s'afficher.
+        const stillWrong = Array.from(rowInputs).some(i =>
+            standardizeThai(i.value) !== standardizeThai(i.dataset.expected)
+        );
+        if (!stillWrong) revealRomanization(wordIndex);
+    }
+
+    // Révèle le mot entier (dernier recours, seulement débloqué après avoir
+    // vérifié la manche au moins une fois).
+    function revealWholeWord(wordIndex) {
+        const rowInputs = document.querySelectorAll(`input[data-word-index="${wordIndex}"]`);
+        rowInputs.forEach(input => {
+            input.value = input.dataset.expected;
+            input.classList.remove('incorrect');
+            input.classList.add('correct', 'hinted');
+        });
+        markRowAsHinted(wordIndex);
+        saveAnswersToStorage();
+        revealRomanization(wordIndex);
+
+        const rowDiv = document.querySelector(`.word-row[data-word-index="${wordIndex}"]`);
+        if (rowDiv) {
+            rowDiv.querySelectorAll('button').forEach(btn => { btn.disabled = true; });
+        }
+    }
+
+    // Marque le mot comme "aidé" : un indice utilisé n'est pas une vraie
+    // réussite pour le suivi (répétition espacée), même si les cases
+    // finissent toutes correctes.
+    function markRowAsHinted(wordIndex) {
+        const rowDiv = document.querySelector(`.word-row[data-word-index="${wordIndex}"]`);
+        if (rowDiv) rowDiv.dataset.hinted = 'true';
+    }
+
+    function checkAnswers() {
+        const totalWords = currentWordsData.length;
+        let correctCount = 0;
+        const wrongThisCheck = [];
+
+        // "Révéler le mot" se débloque une fois qu'on a vraiment tenté toute
+        // la manche via "Vérifier".
+        roundVerifiedOnce = true;
+        document.querySelectorAll('[data-role="reveal-word-btn"]').forEach(btn => {
+            btn.disabled = false;
+            btn.title = '';
+        });
+
+        currentWordsData.forEach((item, wordIndex) => {
+            const rowInputs = document.querySelectorAll(`input[data-word-index="${wordIndex}"]`);
+            const rowDiv = document.querySelector(`.word-row[data-word-index="${wordIndex}"]`);
+            const wasHinted = rowDiv && rowDiv.dataset.hinted === 'true';
+            let wordIsCorrect = true;
+
+            rowInputs.forEach(input => {
+                forceCheckCell(input);
+                const expected = standardizeThai(input.dataset.expected);
+                const userValue = standardizeThai(input.value);
+                if (userValue !== expected) {
+                    wordIsCorrect = false;
+                }
+            });
+
+            // Le mot est "trouvé" (toutes les cases correctes) : on peut
+            // révéler sa romanisation, que ce soit une vraie réussite ou
+            // le résultat d'un indice.
+            if (wordIsCorrect) revealRomanization(wordIndex);
+
+            // Un indice utilisé (lettre ou mot entier) n'est pas une vraie
+            // réussite pour le suivi, même si les cases sont maintenant
+            // toutes correctes.
+            if (wasHinted) wordIsCorrect = false;
+
+            if (wordIsCorrect) correctCount++;
+
+            // Le suivi (niveau / prochaine apparition) n'est mis à jour qu'une
+            // seule fois par manche, au premier "Vérifier" : cliquer plusieurs
+            // fois sur le bouton ne fausse pas les statistiques.
+            if (rowDiv && rowDiv.dataset.scored !== 'true') {
+                rowDiv.dataset.scored = 'true';
+                updateWordStat(item, wordIsCorrect);
+                if (!wordIsCorrect) wrongThisCheck.push(item);
+            }
+        });
+
+        saveStats();
+        updateStatsDisplay();
+
+        const scoreEl = document.getElementById('score-board');
+        if (correctCount === totalWords) {
+            scoreEl.innerHTML = `<span style="color: var(--success);">🎉 Parfait ! 100% de réussite.</span>`;
+        } else {
+            scoreEl.innerHTML = `<span style="color: var(--error);">⚠️ Mots corrects : ${correctCount} / ${totalWords}.</span>`;
+        }
+
+        // Prépare la manche suivante : les mots ratés y seront automatiquement
+        // inclus (rattrapage), le reste est complété par les mots dus/jamais vus.
+        pendingForcedWords = wrongThisCheck;
+        document.getElementById('next-round-button').style.display = 'inline-block';
+    }
+
+    function resetCurrentGrid() {
+        const inputs = document.querySelectorAll('.grid-cell');
+        inputs.forEach(input => {
+            input.value = '';
+            input.classList.remove('correct', 'incorrect', 'hinted');
+        });
+        document.querySelectorAll('.word-row').forEach(row => {
+            delete row.dataset.scored;
+            delete row.dataset.hinted;
+        });
+        document.querySelectorAll('button').forEach(btn => { btn.disabled = false; });
+        document.querySelectorAll('[data-role="reveal-word-btn"]').forEach(btn => {
+            btn.disabled = !roundVerifiedOnce;
+        });
+        document.getElementById('score-board').innerHTML = '';
+        document.getElementById('next-round-button').style.display = 'none';
+        pendingForcedWords = [];
+        clearSavedAnswers();
+    }
+
+    // Restaure automatiquement le lexique / la session / les réponses au
+    // chargement de la page (protection contre une fermeture accidentelle),
+    // et charge le suivi (niveaux) indépendamment du lexique.
+    window.addEventListener('DOMContentLoaded', () => {
+        loadStats();
+        loadIgnoredSuspicious();
+        loadRomAlwaysSetting();
+    loadFilters();
+        restoreFromStorage();
+        updateStatsDisplay();
+
+        restoreFreebuildState();
+        if (freebuildConsonants.length > 0) {
+            renderFreebuildTiles();
+            renderFreebuildFound();
+        }
+
+        const freebuildInput = document.getElementById('freebuild-input');
+        if (freebuildInput) {
+            registerActiveInput(freebuildInput);
+            freebuildInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitFreebuildWord();
+                }
+            });
+        }
+
+        renderKeyboard();
+        loadKeyboardCollapseState();
+    });
+</script>
+
+</body>
+</html>
